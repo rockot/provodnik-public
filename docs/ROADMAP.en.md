@@ -2,7 +2,16 @@
 
 [English README](../README.en.md) · [Russian project plan](../ПЛАН-РАЗВИТИЯ.md)
 
-This list covers the work remaining after the verified 0.2.2 build. Items 1 and 2 are the next proposed iteration.
+This list covers the work remaining after the verified 0.2.2 build. The first group is items 48, 1, 8 and 9, in that order. The second group adds sidebar locations as item 49. Item 2 remains in the backlog.
+
+## Next work and acceptance
+
+1. **Start with file dragging (48).** In a signed app unpacked from the ZIP, use two temporary folders. Cover table to subfolder, table to tree, tree to tree, tree to table and dropping onto a tab. Test a file, multiple files and a populated folder. Add dragging from ordinary folder nodes in the tree. Hover over a collapsed branch to reach a nested destination. Keep section headings, volume roots and pinned shortcuts from becoming movable sources. Check destination feedback against disk contents and source presence. On one volume expect a move by default, across volumes a copy. Option copies, Command moves and Control links. Check group Undo, name conflicts (Keep Both and Skip), Escape, the same parent on a move, a folder’s own subtree, a closed tab and an inaccessible target. Record physical trackpad evidence separately from AppKit handler tests and automated pointer input.
+2. **Share (1).** Offer the system share picker for the original selection, access to macOS sharing extension settings, and a way to add, pin and remove supported destinations in Provodnik. For Telegram Desktop, verify its Send To mechanism reaches the chat chooser with the selected files attached. Check one file, a group, cancellation before sending, disabled extensions, removal of an app, duplicate entries and persistence. [Apple Share menu](https://support.apple.com/guide/mac-help/mh40614/mac) · [Telegram Desktop](https://github.com/telegramdesktop/tdesktop/wiki/Command-Line-Switches)
+3. **Pinned application (8).** Pin a compatible application from Open With. Open the whole selection in one step and preserve the system default. Check mixed types, an uninstalled editor, unpinning and restart.
+4. **Advanced actions (9).** Offer Copy Path and management of the pinned application when applicable. An explicit submenu and holding Option in the open menu expose the same actions for the original target. Check key release, right-click, Control-click, keyboard access and Option-drag copying.
+
+**Second group (49).** Add Downloads, Documents and Desktop alongside user pins. Locations include Home, the current Mac, its startup disk, mounted volumes and available iCloud Drive and Google Drive folders. Network lists mounted network volumes. Trash opens the system Trash and uses the existing confirmation and Undo on drop. Check actual paths including iCloud-managed Desktop and Documents, access denial, disconnected volumes, absent providers, two Drive accounts, an empty Network list and test-file drops onto valid destinations. Full provider status and server connections remain in items 35–37. [Finder sidebar](https://support.apple.com/guide/mac-help/organize-your-files-in-the-finder-mchle9f0a1b2/mac) · [Drive for desktop](https://support.google.com/drive/answer/12178485)
 
 ## Context menu
 
@@ -66,6 +75,7 @@ This list covers the work remaining after the verified 0.2.2 build. Items 1 and 
 46. Access to an iPhone.
 47. Developer ID signing and notarization for distribution.
 
-## Remaining acceptance check
+## Dragging and sidebar locations
 
-48. Verify file drag-and-drop with a physical trackpad gesture onto folders and tabs and across two volumes. The existing AppKit handler checks already cover this behavior with test events.
+48. Complete dragging between the file table, folder tree and tabs, implement dragging from tree folders, and verify physical trackpad gestures across two volumes. Existing coverage includes AppKit drop handlers and file operations.
+49. Add standard folders, drives, Network and Trash to the sidebar. Resolve each location on the current Mac.
