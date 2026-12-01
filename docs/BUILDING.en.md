@@ -1,0 +1,33 @@
+# Build, test, and package Provodnik
+
+[English README](../README.en.md) · [Contributor guide](../CONTRIBUTING.md#english)
+
+## Requirements
+
+Use an Apple silicon Mac, Xcode Command Line Tools with Swift 5.9 or later, and Python 3.11 or later. Run the window tests in a macOS desktop session with WindowServer available. The app targets macOS 13.0 and uses Swift and AppKit.
+
+## Commands
+
+Run these from the repository root.
+
+```sh
+Scripts/build.sh
+zip=$(Scripts/package.sh)
+sums="$(dirname "$zip")/SHA256SUMS"
+Scripts/verify-package.sh "$zip" "$sums"
+Scripts/test-engine.sh --volumes
+Scripts/test-windows.sh
+Scripts/test-supplemental.sh
+Scripts/smoke-package.sh "$zip" "$sums"
+```
+
+- The engine suite mounts a temporary APFS disk image for cross-volume operations. It checks file changes on disk, undo and redo, and recovery after failures.
+- The window suite opens native AppKit windows and checks menus, shortcuts, archive operations, properties, and layout against temporary fixtures.
+- The supplemental suite exercises drag-and-drop handlers, cancellation, and controlled write failures.
+- The package verifier checks the SHA-256 digest, signature, app icon, arm64 architecture, and minimum macOS version. The smoke test runs the app from a temporary extraction with isolated settings.
+
+## Build outputs
+
+`Scripts/build.sh` and `Scripts/package.sh` read `VERSION`. The output directory is `build/release-X.Y.Z/` and contains `Проводник.app`, `Provodnik-X.Y.Z-macOS-arm64.zip`, and `SHA256SUMS`. Pass the same explicit output directory to both commands to build in a separate location. To override the version, set `PROVODNIK_VERSION` for both commands.
+
+The `build` job in the **macOS** workflow runs the test suites, verifies and smoke-tests the package, and uploads a `Provodnik-X.Y.Z-macOS-arm64` artifact. Pull requests target the protected `master` branch. [GitHub Actions workflow](../.github/workflows/build.yml)

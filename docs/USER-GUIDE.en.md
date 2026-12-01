@@ -1,0 +1,39 @@
+# Provodnik user guide
+
+[English README](../README.en.md) · [Русский README](../README.md)
+
+## Browse folders
+
+Choose the folders or volumes to grant access when you first open the app. You can add more through **Файл → Выбрать доступную папку…** (*File → Choose a folder to grant access*) or the `⋯` menu. Grant access again when setting up the app on another Mac.
+
+Click the arrow beside a folder to expand its branch. Click the folder name to open it. Right-click, two-finger click, or Control-click a folder for its context menu. **Открыть в новой вкладке** opens it in a background tab. Use `+` or `⌘T` to open an active tab.
+
+Drag the divider between the tree and the file table to resize the panes. Drag a column edge to resize it. Click a heading to sort. Opening a folder shows its first row. Switching tabs restores each tab's scroll position.
+
+## Keyboard shortcuts
+
+| Action | Shortcut |
+|---|---|
+| New window, new tab, close tab | `⌘N`, `⌘T`, `⌘W` |
+| Previous and next tab | `Ctrl+Shift+Tab`, `Ctrl+Tab` |
+| Back, forward, parent folder | `⌘[`, `⌘]`, `⌘↑` |
+| Search by name in the current folder and its subfolders, enter a path | `⌘F`, `⌘⇧G` |
+| Open selection, Quick Look | `Return` or `⌘O`, `Space` |
+| Select all, clear selection | `⌘A`, `⌘⌥A` |
+| Copy, cut, paste | `⌘C`, `⌘X`, `⌘V` |
+| Move copied files into the current folder | `⌘C`, then `⌘⌥V` at the destination |
+| Copy path, duplicate | `⌘⌥C`, `⌘D` |
+| New folder, empty file | `⌘⇧N`, `⌘⌥N` |
+| Rename, show hidden items | `F2` or `⌘Return`, `⌘.` |
+| Undo, redo | `⌘Z`, `⌘⇧Z` |
+| Move to Trash, permanently delete | `⌫` or `Fn+⌫`, `⌘⌫` |
+| Properties | `⌘I` |
+
+## File operations
+
+- **Move to Trash.** Select the items, press `⌫`, and confirm. The dialog shows the number of items. `⌘Z` restores the group. **Permanent deletion.** `⌘⌫` opens a separate confirmation and removes the items immediately after confirmation. Escape and Return choose **Отмена** (*Cancel*) in both dialogs. When an address, search, or rename field has focus, deletion keys edit text.
+- **Paste into a folder.** Right-click a folder and choose **Вставить в эту папку** to paste copied or cut objects into it. `⌘X` marks objects for a move. The files stay in place until you paste them. Escape clears a pending cut.
+- **Open with.** Choose **Открыть с помощью** to pick an app compatible with the selection. **Другое приложение…** lets you select an `.app` manually.
+- **Create a ZIP.** Choose **Создать ZIP**. A single item is archived immediately. For a group, the app asks for the archive name. The archive is created in the open folder.
+- **Update or extract a ZIP.** Choose **Добавить в ZIP…** to select an existing ZIP, or drop files onto a ZIP row. Choose **Извлечь всё…** for a single ZIP and confirm the suggested folder beside the archive or choose another destination. The source ZIP remains intact. A name conflict gets a numbered suffix when extracting. **Остановить** cancels extraction and removes the partial output. `⌘Z` undoes a completed archive operation. `⌘⇧Z` redoes it.
+- **Inspect properties.** Select **Свойства** or press `⌘I`. For a group, the panel shows the selection count and combined logical size. Folder size is calculated in the background, including hidden files. The app counts files without following symbolic links.

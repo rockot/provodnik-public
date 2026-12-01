@@ -9,5 +9,5 @@
 ## English
 
 1. Fork the repository, clone your fork, and create a branch from `master`.
-2. Build the app and run the relevant checks. For bug fixes, include reproduction steps and your macOS version. [Build and test commands](README.md#сборка-и-приёмка)
+2. Build the app and run the relevant checks. For bug fixes, include reproduction steps and your macOS version. [Build and test commands](docs/BUILDING.en.md)
 3. Commit and push to your fork, then open a pull request against `rockot/provodnik-public:master`. Describe the change and how you tested it.
