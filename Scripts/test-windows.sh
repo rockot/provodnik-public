@@ -1,0 +1,87 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d -t provodnik-window)
+mount=
+cleanup() {
+    if [[ -n "$mount" ]]; then hdiutil detach "$mount" -quiet || true; fi
+    rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+mkdir -p "$tmp/modules"
+fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
+iteration=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
+context=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
+creation=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+layout=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
+properties=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+extraction=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+interrupted=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+sources=()
+for source in Sources/*.swift; do
+    if [[ "$source" != Sources/main.swift ]]; then sources+=("$source"); fi
+done
+. Scripts/zip-library.sh
+build_zip_library "$tmp/zip" "$tmp/modules"
+xcrun --sdk macosx swiftc -g -swift-version 5 -target arm64-apple-macosx13.0 \
+  -module-cache-path "$tmp/modules" "${sources[@]}" tests/native/WindowChecks.swift tests/native/IterationChecks.swift \
+  tests/native/ContextChecks.swift tests/native/TabChecks.swift tests/native/DropInfo.swift \
+  tests/native/OpenWithChecks.swift tests/native/ZipChecks.swift tests/native/ZipCreationChecks.swift tests/native/LayoutChecks.swift \
+  tests/native/PropertiesChecks.swift tests/native/ExtractionChecks.swift \
+  -I "$tmp/zip" -L "$tmp/zip" -lZIPFoundation -o "$tmp/windows"
+with_volume() {
+    local fixture="$1" mode="$2" volume="$1/Тестовый том"
+    mkdir "$volume"
+    hdiutil create -quiet -size 96m -fs APFS -volname 'Provodnik Window Test' "$tmp/window-volume.dmg"
+    hdiutil attach -quiet -nobrowse -mountpoint "$volume" "$tmp/window-volume.dmg"
+    mount="$volume"
+    "$tmp/windows" "$fixture" "$mode"
+    hdiutil detach "$mount" -quiet
+    mount=
+    rm -- "$tmp/window-volume.dmg"
+}
+check_extraction() {
+    python3 tests/acceptance/extraction.py create "$extraction"
+    python3 tests/acceptance/extraction.py create "$interrupted"
+    "$tmp/windows" "$extraction" --0.2-05-extraction
+    local status=0
+    "$tmp/windows" "$interrupted" --0.2-05-extraction-interrupt || status=$?
+    test "$status" -eq 137
+    "$tmp/windows" "$interrupted" --0.2-05-extraction-resume
+}
+if [[ "${PROVODNIK_WINDOW_BACKTRACE:-}" = "1" ]]; then
+    xcrun lldb --batch -o run -k 'bt all' -- "$tmp/windows" "$fixture"
+elif [[ "${1:-}" = "--iteration" ]]; then
+    with_volume "$iteration" --iteration
+elif [[ "${1:-}" = "--0.2-02" ]]; then
+    "$tmp/windows" "$creation" --0.2-02
+elif [[ "${1:-}" = "--0.2-03" ]]; then
+    with_volume "$context" --0.2-03
+elif [[ "${1:-}" = "--0.2-05-layout" ]]; then
+    "$tmp/windows" "$layout" --0.2-05-layout
+    "$tmp/windows" "$layout" --0.2-05-layout-resume
+elif [[ "${1:-}" = "--0.2-05-properties" ]]; then
+    "$tmp/windows" "$properties" --0.2-05-properties
+elif [[ "${1:-}" = "--0.2-05-extraction" ]]; then
+    check_extraction
+elif [[ "${1:-}" = "--0.2-05" ]]; then
+    "$tmp/windows" "$layout" --0.2-05-layout
+    "$tmp/windows" "$layout" --0.2-05-layout-resume
+    "$tmp/windows" "$properties" --0.2-05-properties
+    check_extraction
+elif [[ "${1:-}" = "--open-with-system" ]]; then
+    "$tmp/windows" "$context" --open-with-system
+else
+    "$tmp/windows" "$fixture"
+    "$tmp/windows" "$fixture" --resume
+    with_volume "$iteration" --iteration
+    with_volume "$context" --0.2-03
+    "$tmp/windows" "$creation" --0.2-02
+    "$tmp/windows" "$layout" --0.2-05-layout
+    "$tmp/windows" "$layout" --0.2-05-layout-resume
+    "$tmp/windows" "$properties" --0.2-05-properties
+    check_extraction
+fi
+if [[ "${PROVODNIK_SYSTEM_OPEN_WITH:-0}" = "1" && "${1:-}" != "--open-with-system" ]]; then
+    "$tmp/windows" "$context" --open-with-system
+fi

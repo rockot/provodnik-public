@@ -1,0 +1,49 @@
+name: macOS
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and package arm64 app
+        id: package
+        run: |
+          sw_vers
+          swift --version
+          Scripts/build.sh
+          zip=$(Scripts/package.sh)
+          sums="$(dirname "$zip")/SHA256SUMS"
+          artifact=${zip##*/}
+          Scripts/verify-package.sh "$zip" "$sums"
+          printf 'zip=%s\nchecksums=%s\nartifact=%s\n' "$zip" "$sums" "${artifact%.zip}" >> "$GITHUB_OUTPUT"
+      - name: Test filesystem operations
+        run: Scripts/test-engine.sh --volumes
+      - name: Test native AppKit windows
+        run: |
+          Scripts/test-windows.sh || {
+            PROVODNIK_WINDOW_BACKTRACE=1 Scripts/test-windows.sh
+            exit 1
+          }
+      - name: Test drag and controlled failures in AppKit
+        run: Scripts/test-supplemental.sh
+      - name: Smoke test the signed app from ZIP
+        env:
+          ZIP_PATH: ${{ steps.package.outputs.zip }}
+          CHECKSUM_PATH: ${{ steps.package.outputs.checksums }}
+        run: Scripts/smoke-package.sh "$ZIP_PATH" "$CHECKSUM_PATH"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.artifact }}
+          if-no-files-found: error
+          path: |
+            ${{ steps.package.outputs.zip }}
+            ${{ steps.package.outputs.checksums }}
