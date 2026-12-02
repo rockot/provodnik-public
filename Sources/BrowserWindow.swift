@@ -2409,9 +2409,20 @@ extension BrowserWindow {
         return acceptDrop(info, at: tableDestination(row, operation: dropOperation))
     }
 
+    private func treeDropNode(_ outlineView: NSOutlineView, at info: any NSDraggingInfo) -> TreeNode? {
+        guard outlineView.window === info.draggingDestinationWindow else { return nil }
+        let point = outlineView.convert(info.draggingLocation, from: nil)
+        guard outlineView.visibleRect.contains(point) else { return nil }
+        let row = outlineView.row(at: point)
+        guard row >= 0, let node = outlineView.item(atRow: row) as? TreeNode, node.kind != .missing else { return nil }
+        return node
+    }
+
     func outlineView(_ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo,
-                     proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
-        guard let node = item as? TreeNode, let target = node.url, node.kind != .missing else {
+                     proposedItem _: Any?, proposedChildIndex _: Int) -> NSDragOperation {
+        // AppKit can propose inserting a child under the parent when the pointer is near a row edge.
+        // File transfers always target the folder row under the pointer.
+        guard let node = treeDropNode(outlineView, at: info), let target = node.url else {
             tree.hover(on: nil)
             return []
         }
@@ -2424,8 +2435,9 @@ extension BrowserWindow {
     func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo,
                      item: Any?, childIndex index: Int) -> Bool {
         tree.hover(on: nil)
-        guard index == NSOutlineViewDropOnItemIndex, let node = item as? TreeNode,
-              node.kind != .missing, let target = node.url else { return false }
+        guard index == NSOutlineViewDropOnItemIndex, let approved = item as? TreeNode,
+              let node = treeDropNode(outlineView, at: info), let target = node.url,
+              node.key == approved.key else { return false }
         return acceptDrop(info, at: target)
     }
 }

@@ -40,8 +40,21 @@ extension Checks {
         return DropInfo(window: view.window, writers: [writer])
     }
 
+    private func pointDrag(_ info: DropInfo, at item: TreeNode, nearEdge: Bool = false) {
+        let row = view.tree.row(forItem: item)
+        guard row >= 0 else {
+            info.draggingLocation = .zero
+            return
+        }
+        view.tree.scrollRowToVisible(row)
+        let rect = view.tree.rect(ofRow: row)
+        let point = NSPoint(x: rect.midX, y: nearEdge ? rect.minY + 2 : rect.midY)
+        info.draggingLocation = view.tree.convert(point, to: nil)
+    }
+
     private func dropOnTree(_ info: DropInfo, _ item: TreeNode, as expected: NSDragOperation) throws {
         let index = NSOutlineViewDropOnItemIndex
+        pointDrag(info, at: item)
         try expect(view.outlineView(view.tree, validateDrop: info, proposedItem: item,
                                     proposedChildIndex: index) == expected, "tree drop feedback")
         try expect(view.outlineView(view.tree, acceptDrop: info, item: item, childIndex: index) == !expected.isEmpty,
@@ -120,6 +133,28 @@ extension Checks {
         let drop: () -> Bool
         if endsInTree {
             let item = try dragNode(at: destination)
+            pointDrag(info, at: item, nearEdge: route == .tableToTree)
+            if route == .tableToTree {
+                let parent = try dragNode(at: target)
+                let edgeFeedback = view.outlineView(view.tree, validateDrop: info, proposedItem: parent,
+                                                    proposedChildIndex: 0)
+                try expect(edgeFeedback == .move && view.notice.stringValue.contains(item.title),
+                           "a pointer on the child row must not highlight its proposed parent")
+                try expect(!view.outlineView(view.tree, acceptDrop: info, item: parent,
+                                             childIndex: NSOutlineViewDropOnItemIndex),
+                           "a stale parent item must not receive the transfer")
+                try verifyDisk("baseline")
+
+                let landedPoint = info.draggingLocation
+                info.draggingLocation = view.tree.convert(NSPoint(x: -10, y: -10), to: nil)
+                try expect(view.outlineView(view.tree, validateDrop: info, proposedItem: parent,
+                                            proposedChildIndex: 0).isEmpty,
+                           "a gap outside the tree must not highlight a folder")
+                try expect(!view.outlineView(view.tree, acceptDrop: info, item: parent,
+                                             childIndex: NSOutlineViewDropOnItemIndex),
+                           "a pointer outside the tree must not transfer a file")
+                info.draggingLocation = landedPoint
+            }
             feedback = view.outlineView(view.tree, validateDrop: info, proposedItem: item,
                                         proposedChildIndex: NSOutlineViewDropOnItemIndex)
             drop = { view.outlineView(view.tree, acceptDrop: info, item: item, childIndex: NSOutlineViewDropOnItemIndex) }
@@ -153,6 +188,7 @@ extension Checks {
         view.tree.collapseItem(branch)
         let info = try dragFromTable(["Смета.csv"])
         let index = NSOutlineViewDropOnItemIndex
+        pointDrag(info, at: branch)
         try expect(view.outlineView(view.tree, validateDrop: info, proposedItem: branch,
                                     proposedChildIndex: index) == .move, "hovering over a collapsed branch")
         try expect(!view.tree.isItemExpanded(branch), "hover must wait before expanding")

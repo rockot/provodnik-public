@@ -4,7 +4,7 @@ final class DropInfo: NSObject, NSDraggingInfo {
     let draggingDestinationWindow: NSWindow?
     let draggingPasteboard = NSPasteboard.withUniqueName()
     var draggingSourceOperationMask: NSDragOperation = [.copy, .move, .link, .generic]
-    let draggingLocation = NSPoint.zero
+    var draggingLocation = NSPoint.zero
     let draggedImageLocation = NSPoint.zero
     var draggedImage: NSImage? { nil }
     var draggingSource: Any? { nil }
