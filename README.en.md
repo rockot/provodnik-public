@@ -22,4 +22,4 @@ Provodnik is a native file manager for Apple silicon Macs running macOS 13 Ventu
 
 ## Contribute
 
-Fork the repository and open a pull request against `master`. [Contributor guide](CONTRIBUTING.md#english) · [English roadmap](docs/ROADMAP.en.md) · [MIT license](LICENSE)
+You can fork the project and develop your own copy under the MIT license. Pull requests to this repository are restricted to its owner. [Working with a fork](CONTRIBUTING.md#english) · [English roadmap](docs/ROADMAP.en.md) · [MIT license](LICENSE)
