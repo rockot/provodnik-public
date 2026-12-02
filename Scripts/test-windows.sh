@@ -54,7 +54,7 @@ check_extraction() {
 }
 check_drag_routes() {
     local drag_fixture route result=0
-    for route in DND-01 DND-02 DND-03 DND-04 DND-05 DND-06 DND-07 DND-08 DND-09-10 DND-12 DND-CONFLICT; do
+    for route in DND-01 DND-02 DND-03 DND-04 DND-05 DND-06 DND-07 DND-08 DND-09-10 DND-11 DND-12 DND-CONFLICT; do
         drag_fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
         echo "$route"
         "$tmp/windows" "$drag_fixture" "$route" || result=1

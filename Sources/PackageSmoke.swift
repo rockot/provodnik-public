@@ -208,12 +208,25 @@ final class PackageSmoke {
         view.testingResult = { result = $0 }
         defer { view.testingDragModifiers = nil; view.testingResult = nil }
         let onItem = NSOutlineViewDropOnItemIndex
+        let earlierNotice = view.notice.stringValue
+        let earlierUndo = explorer.undoAvailable
         let feedback = view.outlineView(view.tree, validateDrop: info, proposedItem: targetParent, proposedChildIndex: 0)
         guard feedback == .move, view.notice.stringValue.contains(target.title),
               !view.outlineView(view.tree, acceptDrop: info, item: targetParent, childIndex: onItem) else {
             throw Failure("DND-02 highlighted or accepted the parent instead of the row under the pointer")
         }
         try checkDisk(moved: false)
+        guard view.outlineView(view.tree, validateDrop: info, proposedItem: target, proposedChildIndex: onItem) == .move else {
+            throw Failure("DND-02 did not advertise a valid destination before cancellation")
+        }
+        view.tree.draggingExited(info)
+        guard view.notice.stringValue == earlierNotice, explorer.undoAvailable == earlierUndo, result == nil else {
+            throw Failure("Cancelling the packaged drop did not restore its previous state")
+        }
+        try checkDisk(moved: false)
+        guard view.outlineView(view.tree, validateDrop: info, proposedItem: target, proposedChildIndex: onItem) == .move else {
+            throw Failure("DND-02 rejected a fresh drop after cancellation")
+        }
         guard view.outlineView(view.tree, acceptDrop: info, item: target, childIndex: onItem) else {
             throw Failure("DND-02 rejected the Materials row under the pointer")
         }
@@ -227,7 +240,7 @@ final class PackageSmoke {
         try wait("DND-02 Undo finished") { result != nil && !explorer.busy }
         guard result?.errors.isEmpty == true else { throw Failure("DND-02 Undo failed") }
         try checkDisk(moved: false)
-        print("PASS · packaged DND-02 synthetic AppKit drop, exact disk state and one Command-Z")
+        print("PASS · packaged DND-02 synthetic AppKit cancellation, drop, disk and one Command-Z")
     }
 
     private func checkExtractionAndProperties(in view: BrowserWindow, explorer: ExplorerApplication, app: NSApplication) throws {
