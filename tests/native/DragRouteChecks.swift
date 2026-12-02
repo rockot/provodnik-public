@@ -10,6 +10,7 @@ enum DragRoute: String {
     case treeToFolderRow = "DND-07"
     case hover = "DND-08"
     case invalid = "DND-09-10"
+    case cancellation = "DND-11"
     case modifiers = "DND-12"
     case conflicts = "DND-CONFLICT"
     case volume = "DND-VOLUME"
@@ -77,6 +78,10 @@ extension Checks {
         switch route {
         case .hover: try checkDragHover()
         case .invalid: try checkInvalidDrags()
+        case .cancellation:
+            for cancelled in [DragRoute.withinTable, .tableToTree, .treeToTable, .withinTree] {
+                try checkDragTransfer(cancelled, sourceFolder: sourceFolder, targetFolder: targetFolder, cancel: true)
+            }
         case .modifiers: try checkDragModifiers()
         case .conflicts: try checkDragConflicts()
         case .volume: try checkDragVolume()
@@ -84,7 +89,7 @@ extension Checks {
         }
     }
 
-    private func checkDragTransfer(_ route: DragRoute, sourceFolder: URL, targetFolder: URL) throws {
+    private func checkDragTransfer(_ route: DragRoute, sourceFolder: URL, targetFolder: URL, cancel: Bool = false) throws {
         let startsInTree = [.treeToTable, .withinTree, .treeToFolderRow].contains(route)
         let endsInTree = [.tableToTree, .withinTree].contains(route)
         let openFolder: URL
@@ -129,6 +134,7 @@ extension Checks {
             try wait("target already loaded before transfer") { item.children != nil }
             destinationNode = item
         }
+        let earlierNotice = view.notice.stringValue
         let feedback: NSDragOperation
         let drop: () -> Bool
         if endsInTree {
@@ -165,6 +171,16 @@ extension Checks {
         }
         try expect(feedback == .move && view.notice.stringValue.contains(destination.lastPathComponent),
                    "hover must advertise a move to the destination")
+        if cancel {
+            // This is the destination message AppKit delivers when a drag leaves or is cancelled.
+            if endsInTree { view.tree.draggingExited(info) }
+            else { view.table.draggingExited(info) }
+            try expect(view.notice.stringValue == earlierNotice, "DND-11 \(route.rawValue) must clear its drop hint")
+            try expect(!explorer.busy && !explorer.undoAvailable, "DND-11 \(route.rawValue) must not add an undo entry")
+            try verifyDisk("baseline")
+            print("PASS · DND-11 \(route.rawValue) AppKit destination exit, restored hint, unchanged disk and Undo")
+            return
+        }
         try expect(drop(), "destination must accept the drag")
         if let destinationNode {
             try wait("both branches reflect the move") {
@@ -192,7 +208,7 @@ extension Checks {
         try expect(view.outlineView(view.tree, validateDrop: info, proposedItem: branch,
                                     proposedChildIndex: index) == .move, "hovering over a collapsed branch")
         try expect(!view.tree.isItemExpanded(branch), "hover must wait before expanding")
-        view.tree.hover(on: nil)
+        view.tree.draggingExited(info)
         RunLoop.current.run(until: Date().addingTimeInterval(0.7))
         try expect(!view.tree.isItemExpanded(branch), "leaving before the hover timeout cancels expansion")
         try expect(view.outlineView(view.tree, validateDrop: info, proposedItem: branch,

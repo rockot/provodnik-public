@@ -5,8 +5,14 @@ import QuickLookUI
 final class ExplorerTable: NSTableView {
     var prefix: (String) -> Bool = { _ in false }
     var context: (Int) -> NSMenu? = { _ in nil }
+    var onDragExit: ((NSView) -> Void)?
 
     override func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        super.draggingExited(sender)
+        onDragExit?(self)
+    }
 
     override func keyDown(with event: NSEvent) {
         if event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
@@ -25,6 +31,7 @@ final class ExplorerTree: NSOutlineView {
     var open: (TreeNode) -> Void = { _ in }
     var testingContextPresentation: ((NSMenu, NSEvent) -> Void)?
     var startedDrag = false
+    var onDragExit: ((NSView) -> Void)?
     private weak var hoverTarget: TreeNode?
     private var hoverWork: DispatchWorkItem?
 
@@ -46,6 +53,7 @@ final class ExplorerTree: NSOutlineView {
     override func draggingExited(_ sender: NSDraggingInfo?) {
         hover(on: nil)
         super.draggingExited(sender)
+        onDragExit?(self)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -127,6 +135,7 @@ final class FolderTabButton: NSButton {
     var onHover: (() -> Void)?
     var onDrop: ((NSDraggingInfo) -> Bool)?
     var onFeedback: ((NSDraggingInfo) -> NSDragOperation)?
+    var onDragExit: ((NSView) -> Void)?
     var hoverWork: DispatchWorkItem?
 
     @objc func selectTab() { onSelect?() }
@@ -145,9 +154,13 @@ final class FolderTabButton: NSButton {
         onFeedback?(sender) ?? []
     }
 
-    override func draggingExited(_ sender: NSDraggingInfo?) { hoverWork?.cancel() }
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        hoverWork?.cancel()
+        onDragExit?(self)
+    }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         hoverWork?.cancel()
+        defer { onDragExit?(self) }
         return onDrop?(sender) ?? false
     }
 }
@@ -275,6 +288,8 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     var testingAlert: ((NSAlert) -> NSApplication.ModalResponse)?
     var testingResult: ((OperationResult) -> Void)?
     var testingDragModifiers: NSEvent.ModifierFlags?
+    private weak var dragNoticeSurface: NSView?
+    private var dragNotice: (previous: String, displayed: String)?
     var testingFilePicker: ((NSOpenPanel, @escaping (URL?) -> Void) -> Void)?
     var testingShareLaunch: ((URL, NSWorkspace.OpenConfiguration, @escaping (Error?) -> Void) -> Void)?
     var testingPropertiesRead: ((URL) throws -> Void)?
@@ -449,6 +464,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         tree.open = { [weak self] node in self?.openTreeNode(node) }
         tree.setAccessibilityIdentifier("folders")
         tree.registerForDraggedTypes([.fileURL])
+        tree.onDragExit = { [weak self] in self?.clearDragNotice(on: $0) }
         tree.setDraggingSourceOperationMask([.copy, .move, .link], forLocal: true)
         tree.setDraggingSourceOperationMask(.copy, forLocal: false)
         let treeScroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 215, height: 500))
@@ -481,6 +497,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         table.context = { [weak self] index in self?.context(index) }
         table.setAccessibilityIdentifier("files")
         table.registerForDraggedTypes([.fileURL])
+        table.onDragExit = { [weak self] in self?.clearDragNotice(on: $0) }
         table.setDraggingSourceOperationMask([.copy, .move, .link, .generic], forLocal: true)
         table.setDraggingSourceOperationMask(.copy, forLocal: false)
         tableScroll.frame = NSRect(x: 215, y: 0, width: 835, height: 500)
@@ -571,9 +588,14 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
             if let self, let item, let index = self.tabIndex(item) { self.activateTab(index) }
         }
         control.onHover = control.onSelect
-        control.onFeedback = { [weak self, weak item] info in
-            guard let self, let item, self.tabIndex(item) != nil else { return [] }
-            return self.dragFeedback(info, target: item.location)
+        control.onDragExit = { [weak self] in self?.clearDragNotice(on: $0) }
+        control.onFeedback = { [weak self, weak item, weak control] info in
+            guard let self, let control else { return [] }
+            guard let item, self.tabIndex(item) != nil else {
+                self.clearDragNotice(on: control)
+                return []
+            }
+            return self.dragFeedback(info, target: item.location, on: control)
         }
         control.onDrop = { [weak self, weak item] info in
             guard let self, let item, let index = self.tabIndex(item) else { return false }
@@ -2415,6 +2437,18 @@ extension BrowserWindow {
         tree.startedDrag = true
     }
 
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession,
+                   endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        tree.hover(on: nil)
+        clearDragNotice()
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
+                     endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        tree.hover(on: nil)
+        clearDragNotice()
+    }
+
     private func dropURLs(_ sender: NSDraggingInfo) -> [URL] {
         sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
                                              options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
@@ -2456,14 +2490,32 @@ extension BrowserWindow {
         return (urls, mode, operation)
     }
 
-    private func dragFeedback(_ sender: NSDraggingInfo, target: URL) -> NSDragOperation {
-        guard let drop = folderDrop(sender, target: target) else { return [] }
+    private func showDragNotice(_ message: String, on surface: NSView) {
+        let previous = notice.stringValue
+        let original = dragNotice.flatMap { $0.displayed == previous ? $0.previous : nil } ?? previous
+        dragNotice = (original, message)
+        dragNoticeSurface = surface
+        notice.stringValue = message
+    }
+
+    private func clearDragNotice(on surface: NSView? = nil) {
+        guard let dragNotice, surface == nil || dragNoticeSurface === surface else { return }
+        if notice.stringValue == dragNotice.displayed { notice.stringValue = dragNotice.previous }
+        self.dragNotice = nil
+        dragNoticeSurface = nil
+    }
+
+    private func dragFeedback(_ sender: NSDraggingInfo, target: URL, on surface: NSView) -> NSDragOperation {
+        guard let drop = folderDrop(sender, target: target) else {
+            clearDragNotice(on: surface)
+            return []
+        }
         let title = switch drop.mode {
         case .copy, .duplicate: "Копировать"
         case .move: "Переместить"
         case .link: "Создать ссылку"
         }
-        notice.stringValue = "\(title) → \(target.lastPathComponent)"
+        showDragNotice("\(title) → \(target.lastPathComponent)", on: surface)
         return drop.operation
     }
 
@@ -2502,18 +2554,22 @@ extension BrowserWindow {
     func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo,
                    proposedRow row: Int, proposedDropOperation operation: NSTableView.DropOperation) -> NSDragOperation {
         if let archive = archiveDropDestination(row, operation: operation) {
-            guard !archiveDropSources(info, target: archive).isEmpty else { return [] }
-            notice.stringValue = "Добавить в ZIP → \(archive.lastPathComponent)"
+            guard !archiveDropSources(info, target: archive).isEmpty else {
+                clearDragNotice(on: tableView)
+                return []
+            }
+            showDragNotice("Добавить в ZIP → \(archive.lastPathComponent)", on: tableView)
             return .copy
         }
         if operation != .on || !tab.items.indices.contains(row) || !tab.items[row].folder {
             tableView.setDropRow(-1, dropOperation: .on)
         }
-        return dragFeedback(info, target: tableDestination(row, operation: operation))
+        return dragFeedback(info, target: tableDestination(row, operation: operation), on: tableView)
     }
 
     func tableView(_ tableView: NSTableView, acceptDrop info: any NSDraggingInfo,
                    row: Int, dropOperation: NSTableView.DropOperation) -> Bool {
+        defer { clearDragNotice(on: tableView) }
         if let archive = archiveDropDestination(row, operation: dropOperation) {
             let sources = archiveDropSources(info, target: archive)
             guard !sources.isEmpty else { return false }
@@ -2538,9 +2594,10 @@ extension BrowserWindow {
         // File transfers always target the folder row under the pointer.
         guard let node = treeDropNode(outlineView, at: info), let target = node.url else {
             tree.hover(on: nil)
+            clearDragNotice(on: outlineView)
             return []
         }
-        let operation = dragFeedback(info, target: target)
+        let operation = dragFeedback(info, target: target, on: outlineView)
         tree.hover(on: operation.isEmpty ? nil : node)
         if !operation.isEmpty { outlineView.setDropItem(node, dropChildIndex: NSOutlineViewDropOnItemIndex) }
         return operation
@@ -2549,6 +2606,7 @@ extension BrowserWindow {
     func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo,
                      item: Any?, childIndex index: Int) -> Bool {
         tree.hover(on: nil)
+        defer { clearDragNotice(on: outlineView) }
         guard index == NSOutlineViewDropOnItemIndex, let approved = item as? TreeNode,
               let node = treeDropNode(outlineView, at: info), let target = node.url,
               node.key == approved.key else { return false }
