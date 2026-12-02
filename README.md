@@ -1,12 +1,16 @@
 # Проводник для macOS
 
+**[Скачать для macOS · ZIP 0.2.2](https://github.com/rockot/provodnik-public/releases/download/v0.2.2/Provodnik-0.2.2-macOS-arm64.zip)** · [Последний релиз](https://github.com/rockot/provodnik-public/releases/latest)
+
 [English README](README.en.md) · [English user guide](docs/USER-GUIDE.en.md)
 
 Файловый менеджер для Apple silicon с macOS 13 Ventura или новее. В одном окне можно открыть несколько папок, переносить файлы между вкладками и отменять операции. Для повседневных команд используется Command. Например, ⌘X отмечает файлы, ⌘V переносит их в открытый каталог, ⌘Z отменяет перенос. Пробел открывает Quick Look.
 
 ## Установка
 
-Откройте успешный запуск macOS в GitHub Actions и скачайте артефакт `Provodnik-X.Y.Z-macOS-arm64`. Внутри находятся ZIP приложения и `SHA256SUMS`. В каталоге загрузки запустите `shasum -a 256 -c SHA256SUMS`, затем распакуйте ZIP. Перетащите «Проводник.app» в «Программы» или откройте его из распакованной папки. При подтверждении первого запуска следуйте инструкции Apple для приложений от неизвестного разработчика. [Сборки GitHub Actions](https://github.com/rockot/provodnik-public/actions/workflows/build.yml) · [Как открыть приложение на Mac](https://support.apple.com/en-us/102445)
+Ссылка вверху сразу скачивает ZIP приложения. Распакуйте его и перетащите «Проводник.app» в «Программы». Если macOS запросит подтверждение первого запуска, следуйте инструкции Apple. [Как открыть приложение на Mac](https://support.apple.com/en-us/102445)
+
+Контрольную сумму можно проверить командой `shasum -a 256 -c SHA256SUMS` в папке с ZIP и файлом контрольной суммы. [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.2/SHA256SUMS)
 
 В первом диалоге выберите папки или внешние тома, с которыми будете работать. Добавить каталоги позже можно через «Файл → Выбрать доступную папку…». В сборке 0.2.0 эта команда также есть в меню `⋯`. Настройки и разрешения хранятся в профиле текущего пользователя.
 
