@@ -195,7 +195,8 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
         section("Проводник", commands: [.quit])
         section("Файл", commands: [.newWindow, .newTab, .close, nil, .choose, nil, .open, .openWith, .openInNewTab,
-                                   .createZIP, .addToZIP, .extractZIP, .newFolder, .newFile, .rename, .trash, .delete, nil, .properties])
+                                   .createZIP, .addToZIP, .extractZIP, .newFolder, .newFile, .rename, .trash, .delete,
+                                   nil, .share, .configureShare, .properties])
         section("Правка", commands: [.undo, .redo, nil, .cut, .copy, .copyPath, .paste, .movePaste, .duplicate,
                                      nil, .selectAll, .deselect])
         section("Переход", commands: [.back, .forward, .up, .address, .search, nil, .nextTab, .prevTab])
@@ -204,10 +205,15 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        guard menu === fileMenu, let item = menu.item(withTitle: Command.openWith.title) else { return }
-        let index = menu.index(of: item)
-        menu.removeItem(at: index)
-        menu.insertItem(front?.openWithMenuItem() ?? menuItem(.openWith), at: index)
+        guard menu === fileMenu else { return }
+        let window = front
+        for (command, replacement) in [(Command.openWith, window?.openWithMenuItem()),
+                                       (.share, window?.shareMenuItem())] {
+            guard let item = menu.item(withTitle: command.title) else { continue }
+            let index = menu.index(of: item)
+            menu.removeItem(at: index)
+            menu.insertItem(replacement ?? menuItem(command), at: index)
+        }
     }
 
     func menuItem(_ command: Command) -> NSMenuItem {

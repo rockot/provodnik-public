@@ -147,8 +147,149 @@ final class PackageSmoke {
         try checkArchiveCommands(in: view, explorer: explorer, app: app)
         try checkExtractionAndProperties(in: view, explorer: explorer, app: app)
         try checkTableToTreeDrop(in: view, explorer: explorer, app: app, window: window)
+        try checkSharing(in: view, explorer: explorer, app: app, window: window)
         print("PASS · exact bundle \(Bundle.main.bundlePath)")
         print("PASS · two tabs, AppKit tree menu, Esc cancelled deletion, sandboxed ZIP creation and append with Undo")
+    }
+
+    private func checkSharing(in view: BrowserWindow, explorer: ExplorerApplication,
+                              app: NSApplication, window: NSWindow) throws {
+        let destination = SharingDestination.telegramDesktop
+        let application = try shareApplication(identifier: destination.rawValue, name: "Telegram Test")
+        let unsupported = try shareApplication(identifier: "dev.rockot.unsupported", name: "Unsupported Test")
+        let second = project.appendingPathComponent("Второй файл.txt")
+        try payload.write(to: second)
+        view.navigate(project)
+        try wait("Share fixture") { view.tab.items.contains { $0.url.path == second.path } }
+        window.makeFirstResponder(view.table)
+        view.table.deselectAll(nil)
+        guard !view.enabled(.share) else { throw Failure("Sharing was enabled without a selected file") }
+        guard let controlRow = view.tab.items.firstIndex(where: { $0.url.path == control.path }),
+              let secondRow = view.tab.items.firstIndex(where: { $0.url.path == second.path }) else {
+            throw Failure("Share fixture rows were missing")
+        }
+        guard destination.matches(application) else { throw Failure("The packaged app could not read the test application bundle") }
+
+        var launches: [(URL, [String], Bool)] = []
+        view.testingShareLaunch = { application, configuration, finish in
+            launches.append((application, configuration.arguments, configuration.createsNewApplicationInstance))
+            finish(nil)
+        }
+        defer { view.testingFilePicker = nil; view.testingShareLaunch = nil; view.testingAlert = nil }
+        view.testingFilePicker = { _, complete in complete(nil) }
+        view.chooseSharingApplication()
+        guard explorer.defaults.string(forKey: destination.preferenceKey) == nil else {
+            throw Failure("The cancelled picker added an application")
+        }
+        view.testingFilePicker = { _, complete in complete(application) }
+        view.chooseSharingApplication()
+        view.chooseSharingApplication()
+        guard explorer.defaults.string(forKey: destination.preferenceKey) == application.path else {
+            throw Failure("The added application was not saved")
+        }
+
+        view.table.selectRowIndexes(IndexSet(integer: controlRow), byExtendingSelection: false)
+        guard let single = view.context(controlRow)?.item(withTitle: Command.share.title)?.submenu as? SharingMenu,
+              single.files.map(\.path) == [control.path], single.systemItem.isEnabled,
+              let singleSend = single.item(withTitle: destination.title), let singleAction = singleSend.action else {
+            throw Failure("One selected file has no native or Telegram destination")
+        }
+        guard app.sendAction(singleAction, to: singleSend.target, from: singleSend),
+              launches.count == 1, launches[0].0.path == application.path,
+              launches[0].1 == ["-sendpath", control.path], launches[0].2 else {
+            throw Failure("The packaged app did not dispatch the selected file")
+        }
+
+        let rows = IndexSet([controlRow, secondRow])
+        view.table.selectRowIndexes(rows, byExtendingSelection: false)
+        let fileMenu = app.mainMenu?.item(withTitle: "Файл")?.submenu
+            ?? app.mainMenu?.items.compactMap(\.submenu).first { $0.title == "Файл" }
+        guard let fileMenu else { throw Failure("File menu not available for sharing") }
+        explorer.menuNeedsUpdate(fileMenu)
+        guard let group = fileMenu.item(withTitle: Command.share.title)?.submenu as? SharingMenu,
+              group.files.map(\.path) == rows.map({ view.tab.items[$0].url.path }),
+              group.items.filter({ $0.title == destination.title }).count == 1,
+              let groupSend = group.item(withTitle: destination.title), let groupAction = groupSend.action else {
+            throw Failure("The File menu did not capture the selected files")
+        }
+        view.activateTab(0)
+        view.navigate(inbound)
+        guard app.sendAction(groupAction, to: groupSend.target, from: groupSend),
+              launches.count == 2, launches[1].1 == ["-sendpath"] + group.files.map(\.path) else {
+            throw Failure("Sharing after changing tabs dispatched the wrong files")
+        }
+        let changed = project.appendingPathComponent("Прежний второй файл.txt")
+        try files.moveItem(at: second, to: changed)
+        try payload.write(to: second)
+        group.menuNeedsUpdate(group)
+        _ = app.sendAction(groupAction, to: groupSend.target, from: groupSend)
+        guard !group.systemItem.isEnabled, !groupSend.isEnabled, launches.count == 2 else {
+            throw Failure("A substitute file was offered for sharing")
+        }
+        try files.removeItem(at: second)
+        try files.moveItem(at: changed, to: second)
+
+        func projectTreeRow() -> Int? {
+            (0..<view.tree.numberOfRows).first {
+                (view.tree.item(atRow: $0) as? TreeNode)?.url?.path == project.path
+            }
+        }
+        try wait("Share fixture project in the tree") { projectTreeRow() != nil }
+        guard let projectRow = projectTreeRow(),
+              let folder = view.treeContext(projectRow)?.item(withTitle: Command.share.title)?.submenu as? SharingMenu,
+              folder.files.map(\.path) == [project.path] else {
+            throw Failure("The tree sharing item did not capture the folder")
+        }
+        folder.menuNeedsUpdate(folder)
+        guard folder.systemItem.isEnabled, folder.item(withTitle: destination.title) == nil else {
+            throw Failure("The folder should be available to macOS sharing services only")
+        }
+        try files.removeItem(at: application)
+        single.menuNeedsUpdate(single)
+        _ = app.sendAction(singleAction, to: singleSend.target, from: singleSend)
+        guard single.systemItem.isEnabled, !singleSend.isEnabled, launches.count == 2 else {
+            throw Failure("An absent application was offered for sharing")
+        }
+
+        var rejected = false
+        view.testingAlert = { alert in
+            rejected = alert.informativeText.contains("Unsupported Test")
+            return .alertFirstButtonReturn
+        }
+        view.testingFilePicker = { _, complete in complete(unsupported) }
+        view.chooseSharingApplication()
+        guard rejected, explorer.defaults.string(forKey: destination.preferenceKey) == application.path else {
+            throw Failure("An unsupported application replaced the existing pin")
+        }
+        view.testingAlert = { alert in
+            guard alert.buttons.count == 3, alert.buttons[1].title == "Убрать «\(destination.title)»" else {
+                return .alertThirdButtonReturn
+            }
+            return .alertSecondButtonReturn
+        }
+        view.perform(.configureShare)
+        guard explorer.defaults.string(forKey: destination.preferenceKey) == nil,
+              view.shareMenuItem(for: [control]).submenu?.item(withTitle: destination.title) == nil,
+              try Data(contentsOf: control) == payload, try Data(contentsOf: second) == payload else {
+            throw Failure("Removing the pin changed the files or left a duplicate destination")
+        }
+        print("PASS · packaged Share menu, native file URLs, pinned Telegram dispatch, cancellation and stale targets")
+    }
+
+    private func shareApplication(identifier: String, name: String) throws -> URL {
+        let app = root.appendingPathComponent(name + ".app", isDirectory: true)
+        let contents = app.appendingPathComponent("Contents", isDirectory: true)
+        let binaries = contents.appendingPathComponent("MacOS", isDirectory: true)
+        try files.createDirectory(at: binaries, withIntermediateDirectories: true)
+        let info = try PropertyListSerialization.data(fromPropertyList: [
+            "CFBundleIdentifier": identifier, "CFBundleExecutable": "Test",
+            "CFBundleName": name, "CFBundlePackageType": "APPL"
+        ], format: .xml, options: 0)
+        try info.write(to: contents.appendingPathComponent("Info.plist"))
+        let executable = binaries.appendingPathComponent("Test")
+        try Data("#!/bin/sh\nexit 1\n".utf8).write(to: executable)
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        return app
     }
 
     private func checkTableToTreeDrop(in view: BrowserWindow, explorer: ExplorerApplication,

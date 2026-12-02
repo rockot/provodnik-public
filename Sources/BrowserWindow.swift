@@ -276,6 +276,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     var testingResult: ((OperationResult) -> Void)?
     var testingDragModifiers: NSEvent.ModifierFlags?
     var testingFilePicker: ((NSOpenPanel, @escaping (URL?) -> Void) -> Void)?
+    var testingShareLaunch: ((URL, NSWorkspace.OpenConfiguration, @escaping (Error?) -> Void) -> Void)?
     var testingPropertiesRead: ((URL) throws -> Void)?
     private(set) var propertiesPanel: FilePropertiesPanel?
     private weak var deleteCancelButton: NSButton?
@@ -968,6 +969,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
                                                action: { [weak self] in self?.promptForExtraction(archive) }), at: archiveIndex + 2)
             }
             let propertyURLs = selected
+            menu.addItem(shareMenuItem(for: propertyURLs))
             menu.addItem(windowMenuItem(.properties, enabled: { !propertyURLs.isEmpty }, action: { [weak self] in
                 self?.showProperties(propertyURLs)
             }))
@@ -1040,6 +1042,111 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         submenu.addItem(picker)
         top.submenu = submenu
         return top
+    }
+
+    private func shareTargets(_ urls: [URL]) -> [DeletionTarget] {
+        guard urls.allSatisfy({ explorer.permits($0) && FileManager.default.isReadableFile(atPath: $0.path) }) else {
+            return []
+        }
+        return (try? urls.map(FileOperations.deletionTarget)) ?? []
+    }
+
+    private func unavailableShareTarget(_ targets: [DeletionTarget]) -> URL? {
+        targets.first { target in
+            !explorer.permits(target.url) || !FileOperations.isCurrent(target)
+                || !FileManager.default.isReadableFile(atPath: target.url.path)
+        }?.url
+    }
+
+    func shareMenuItem(for urls: [URL]? = nil) -> NSMenuItem {
+        let targets = shareTargets(urls ?? propertiesSelection)
+        let current: () -> Bool = { [weak self] in
+            guard let self, self.window?.isVisible == true, !targets.isEmpty else { return false }
+            return self.unavailableShareTarget(targets) == nil
+        }
+        let top = windowMenuItem(.share, enabled: current)
+        guard !targets.isEmpty else { return top }
+        let files = targets.map(\.url)
+        let menu = SharingMenu(files: files, sourceIsCurrent: current)
+        let canSendFiles = files.allSatisfy { url in
+            let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            return values?.isRegularFile == true && values?.isSymbolicLink != true
+        }
+        if canSendFiles {
+            for destination in SharingDestination.allCases {
+                guard let application = pinnedSharingApplication(for: destination) else { continue }
+                let item = windowMenuItem(.share, enabled: { [weak self] in
+                    current() && self?.pinnedSharingApplication(for: destination) == application && destination.matches(application)
+                }, action: { [weak self] in
+                    self?.share(targets, to: destination, application: application)
+                })
+                item.title = destination.title
+                menu.addItem(item)
+            }
+        }
+        menu.addItem(.separator())
+        menu.addItem(windowMenuItem(.configureShare))
+        top.submenu = menu
+        return top
+    }
+
+    private func pinnedSharingApplication(for destination: SharingDestination) -> URL? {
+        explorer.defaults.string(forKey: destination.preferenceKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+
+    private func configureSharing() {
+        let alert = NSAlert()
+        alert.messageText = Command.configureShare.title
+        alert.informativeText = "Добавьте Telegram Desktop в меню «Поделиться…». Службы macOS можно изменить в системном меню через «Изменить расширения»."
+        alert.addButton(withTitle: "Добавить приложение…")
+        let pinned = SharingDestination.allCases.filter { pinnedSharingApplication(for: $0) != nil }
+        for destination in pinned { alert.addButton(withTitle: "Убрать «\(destination.title)»") }
+        alert.addButton(withTitle: "Отмена").keyEquivalent = "\u{1b}"
+        showAlert(alert) { [weak self] response in
+            guard let self, self.explorer.windows.contains(where: { $0 === self }) else { return }
+            let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+            if index == 0 { self.chooseSharingApplication() }
+            else if pinned.indices.contains(index - 1) {
+                self.explorer.defaults.removeObject(forKey: pinned[index - 1].preferenceKey)
+            }
+        }
+    }
+
+    func chooseSharingApplication() {
+        chooseFile(ofType: .applicationBundle, startingAt: FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask).first,
+                   title: "Выберите приложение для меню «Поделиться…».", prompt: "Добавить") { [weak self] url in
+            guard let self, let url, self.explorer.windows.contains(where: { $0 === self }) else { return }
+            let application = url.resolvingSymlinksInPath().standardizedFileURL
+            guard let destination = SharingDestination.allCases.first(where: { $0.matches(application) }) else {
+                self.showError(SharingError.unsupported(application))
+                return
+            }
+            self.explorer.defaults.set(application.path, forKey: destination.preferenceKey)
+        }
+    }
+
+    private func share(_ targets: [DeletionTarget], to destination: SharingDestination, application: URL) {
+        guard explorer.windows.contains(where: { $0 === self }),
+              pinnedSharingApplication(for: destination) == application else { return }
+        if let file = unavailableShareTarget(targets) {
+            showError(OperationError.unavailable(file))
+            return
+        }
+        guard destination.matches(application) else { showError(SharingError.missing(application)); return }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.arguments = destination.arguments(for: targets.map(\.url))
+        let completion: (Error?) -> Void = { [weak self] error in
+            guard let error else { return }
+            DispatchQueue.main.async {
+                guard let self, self.explorer.windows.contains(where: { $0 === self }) else { return }
+                self.showError(SharingError.launch(destination, error))
+            }
+        }
+        if let testingShareLaunch { testingShareLaunch(application, configuration, completion) }
+        else {
+            NSWorkspace.shared.openApplication(at: application, configuration: configuration) { _, error in completion(error) }
+        }
     }
 
     private var openWithSelection: [DeletionTarget] {
@@ -1556,6 +1663,7 @@ extension BrowserWindow {
         }
         if available, let paste = pasteIntoFolderItem(url) { menu.insertItem(paste, at: 2) }
         if available {
+            menu.addItem(shareMenuItem(for: [url]))
             menu.addItem(windowMenuItem(.properties, enabled: { true }, action: { [weak self] in self?.showProperties([url]) }))
         }
         return menu
@@ -1936,6 +2044,7 @@ extension BrowserWindow {
         case .revealLocation: return isEditingText == false && revealableLocation != nil
         case .groupInFolder: return !isEditingText && !explorer.busy && groupSelection != nil
         case .openWith: return !openWithSelection.isEmpty
+        case .share: return !shareTargets(propertiesSelection).isEmpty
         case .createZIP: return !zipCreationSelection.isEmpty
         case .addToZIP: return !zipSelection.isEmpty
         case .extractZIP: return !isEditingText && window?.firstResponder === table && extractionSelection != nil
@@ -1997,6 +2106,11 @@ extension BrowserWindow {
         case .openWith:
             let files = openWithSelection
             if !files.isEmpty { chooseApplication(for: files) }
+        case .share:
+            if let menu = shareMenuItem().submenu, let view = window?.firstResponder as? NSView {
+                menu.popUp(positioning: nil, at: NSPoint(x: view.visibleRect.midX, y: view.visibleRect.midY), in: view)
+            }
+        case .configureShare: configureSharing()
         case .createZIP:
             createArchive(for: zipCreationSelection, in: tab.location.resolvingSymlinksInPath().standardizedFileURL, sourceTab: tab)
         case .addToZIP: chooseArchive(for: zipSelection, startingAt: tab.location)
