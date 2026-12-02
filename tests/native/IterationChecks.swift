@@ -40,7 +40,7 @@ extension Checks {
         return entries
     }
 
-    private func treeRow(_ url: URL, kind: TreeNode.Kind = .folder) -> Int? {
+    func treeRow(_ url: URL, kind: TreeNode.Kind = .folder) -> Int? {
         (0..<view.tree.numberOfRows).first {
             guard let node = view.tree.item(atRow: $0) as? TreeNode else { return false }
             return node.url?.path == url.path && node.kind == kind

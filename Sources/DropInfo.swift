@@ -1,10 +1,11 @@
 import AppKit
 
+// A synthetic dragging session for window tests and the packaged smoke check.
 final class DropInfo: NSObject, NSDraggingInfo {
     let draggingDestinationWindow: NSWindow?
     let draggingPasteboard = NSPasteboard.withUniqueName()
     var draggingSourceOperationMask: NSDragOperation = [.copy, .move, .link, .generic]
-    let draggingLocation = NSPoint.zero
+    var draggingLocation = NSPoint.zero
     let draggedImageLocation = NSPoint.zero
     var draggedImage: NSImage? { nil }
     var draggingSource: Any? { nil }
@@ -24,9 +25,13 @@ final class DropInfo: NSObject, NSDraggingInfo {
         self.init(window: window, files: [file])
     }
 
-    init(window: NSWindow?, files: [URL]) {
+    convenience init(window: NSWindow?, files: [URL]) {
+        self.init(window: window, writers: files.map { $0 as NSURL })
+    }
+
+    init(window: NSWindow?, writers: [NSPasteboardWriting]) {
         draggingDestinationWindow = window
         super.init()
-        draggingPasteboard.writeObjects(files as [NSURL])
+        draggingPasteboard.writeObjects(writers)
     }
 }

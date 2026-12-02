@@ -123,10 +123,11 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
                 self.undoAvailable = canUndo
                 self.redoAvailable = canRedo
                 onCompletion?(result)
+                let changed = result.changedDirectories.union(result.removedDirectories.map { $0.deletingLastPathComponent() })
                 self.windows.forEach {
                     $0.relocateDeletedTabs(result.removedDirectories)
                     $0.refreshTabs()
-                    for directory in result.removedDirectories { $0.refreshTreeBranch(at: directory.deletingLastPathComponent()) }
+                    for directory in changed { $0.refreshTreeBranch(at: directory) }
                 }
                 view?.finish(result)
                 if recovery, let view { self.checkRecovery(in: view) }

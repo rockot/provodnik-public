@@ -30,7 +30,15 @@ FILES = {
     f"{TARGET}/{FOLDER}/Архив.txt": "Архив проекта.\n",
 }
 LINK = f"{SOURCE}/К материалам"
-STATES = ("baseline", "moved", "copied", "kept-both", "skipped", "replaced", "merged")
+# Relative paths are independent of AppKit selection and drop-target resolution.
+DRAG_MOVES = {
+    "drag-one-in-folder": ([f"{SOURCE}/{ESTIMATE}"], f"{SOURCE}/{FOLDER}"),
+    "drag-top-folder": ([SOURCE], TARGET),
+    "drag-in-folder": ([f"{SOURCE}/{ESTIMATE}", f"{SOURCE}/Заметки.txt"], f"{SOURCE}/{FOLDER}"),
+    "drag-to-tree": ([f"{SOURCE}/{ESTIMATE}"], f"{TARGET}/{FOLDER}"),
+    "drag-folder-between-branches": ([f"{SOURCE}/{FOLDER}"], f"{TARGET}/{FOLDER}"),
+}
+STATES = ("baseline", "moved", "copied", "kept-both", "skipped", "replaced", "merged", *DRAG_MOVES)
 
 
 def new_stand(large):
@@ -60,6 +68,14 @@ def expected(state):
     entries[LINK] = "ссылка " + FOLDER
     for base in (SOURCE, TARGET):
         entries[base] = entries[f"{base}/{FOLDER}"] = "папка"
+    if state in DRAG_MOVES:
+        sources, destination = DRAG_MOVES[state]
+        for source in sources:
+            for path in list(entries):
+                if path == source or path.startswith(source + "/"):
+                    target = destination + "/" + Path(source).name + path[len(source):]
+                    entries[target] = entries.pop(path)
+        return entries
     if state == "merged":
         for name in ("План.txt", "Эскиз.txt"):
             entries[f"{TARGET}/{FOLDER}/{name}"] = entries.pop(f"{SOURCE}/{FOLDER}/{name}")

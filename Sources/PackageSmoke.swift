@@ -146,8 +146,101 @@ final class PackageSmoke {
         }
         try checkArchiveCommands(in: view, explorer: explorer, app: app)
         try checkExtractionAndProperties(in: view, explorer: explorer, app: app)
+        try checkTableToTreeDrop(in: view, explorer: explorer, app: app, window: window)
         print("PASS · exact bundle \(Bundle.main.bundlePath)")
         print("PASS · two tabs, AppKit tree menu, Esc cancelled deletion, sandboxed ZIP creation and append with Undo")
+    }
+
+    private func checkTableToTreeDrop(in view: BrowserWindow, explorer: ExplorerApplication,
+                                     app: NSApplication, window: NSWindow) throws {
+        let sourceMaterials = inbound.appendingPathComponent("Материалы", isDirectory: true)
+        let targetMaterials = project.appendingPathComponent("Материалы", isDirectory: true)
+        let marker = sourceMaterials.appendingPathComponent("Соседняя папка.txt")
+        let markerBytes = Data("Остаётся на месте\n".utf8)
+        let source = inbound.appendingPathComponent("Смета.csv")
+        let destination = targetMaterials.appendingPathComponent(source.lastPathComponent)
+        try files.createDirectory(at: sourceMaterials, withIntermediateDirectories: false)
+        try files.createDirectory(at: targetMaterials, withIntermediateDirectories: false)
+        try markerBytes.write(to: marker)
+        try payload.write(to: source)
+
+        func checkDisk(moved: Bool) throws {
+            let present = moved ? destination : source
+            let absent = moved ? source : destination
+            guard try Data(contentsOf: present) == payload, !FileOperations.exists(absent),
+                  try Data(contentsOf: marker) == markerBytes,
+                  !FileOperations.exists(project.appendingPathComponent(source.lastPathComponent)),
+                  !FileOperations.exists(root.appendingPathComponent(sourceMaterials.lastPathComponent)) else {
+                throw Failure("DND-02 changed the wrong item or folder")
+            }
+        }
+
+        view.navigate(inbound)
+        try wait("DND-02 source") { view.tab.items.contains { $0.url.path == source.path } }
+        func treeNode(_ folder: URL) -> TreeNode? {
+            (0..<view.tree.numberOfRows).lazy.compactMap { view.tree.item(atRow: $0) as? TreeNode }
+                .first { $0.url?.path == folder.path }
+        }
+        try wait("DND-02 parents in tree") { treeNode(inbound) != nil && treeNode(project) != nil }
+        guard let sourceParent = treeNode(inbound), let targetParent = treeNode(project),
+              let row = view.tab.items.firstIndex(where: { $0.url.path == source.path }) else {
+            throw Failure("DND-02 fixture is missing")
+        }
+        view.tree.expandItem(sourceParent)
+        view.tree.expandItem(targetParent)
+        try wait("DND-02 both Materials rows") { treeNode(sourceMaterials) != nil && treeNode(targetMaterials) != nil }
+        guard let target = treeNode(targetMaterials) else { throw Failure("DND-02 target row is missing") }
+        window.makeFirstResponder(view.table)
+        view.table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        guard view.table.selectedRowIndexes == IndexSet(integer: row),
+              let writer = view.table.dataSource?.tableView?(view.table, pasteboardWriterForRow: row) else {
+            throw Failure("DND-02 selected file did not supply a pasteboard item")
+        }
+        let info = DropInfo(window: window, writers: [writer])
+        let targetRow = view.tree.row(forItem: target)
+        guard targetRow >= 0 else { throw Failure("DND-02 target is outside the outline") }
+        view.tree.scrollRowToVisible(targetRow)
+        let rect = view.tree.rect(ofRow: targetRow)
+        info.draggingLocation = view.tree.convert(NSPoint(x: rect.midX, y: rect.minY + 2), to: nil)
+
+        var result: OperationResult?
+        view.testingDragModifiers = []
+        view.testingResult = { result = $0 }
+        defer { view.testingDragModifiers = nil; view.testingResult = nil }
+        let onItem = NSOutlineViewDropOnItemIndex
+        let earlierNotice = view.notice.stringValue
+        let earlierUndo = explorer.undoAvailable
+        let feedback = view.outlineView(view.tree, validateDrop: info, proposedItem: targetParent, proposedChildIndex: 0)
+        guard feedback == .move, view.notice.stringValue.contains(target.title),
+              !view.outlineView(view.tree, acceptDrop: info, item: targetParent, childIndex: onItem) else {
+            throw Failure("DND-02 highlighted or accepted the parent instead of the row under the pointer")
+        }
+        try checkDisk(moved: false)
+        guard view.outlineView(view.tree, validateDrop: info, proposedItem: target, proposedChildIndex: onItem) == .move else {
+            throw Failure("DND-02 did not advertise a valid destination before cancellation")
+        }
+        view.tree.draggingExited(info)
+        guard view.notice.stringValue == earlierNotice, explorer.undoAvailable == earlierUndo, result == nil else {
+            throw Failure("Cancelling the packaged drop did not restore its previous state")
+        }
+        try checkDisk(moved: false)
+        guard view.outlineView(view.tree, validateDrop: info, proposedItem: target, proposedChildIndex: onItem) == .move else {
+            throw Failure("DND-02 rejected a fresh drop after cancellation")
+        }
+        guard view.outlineView(view.tree, acceptDrop: info, item: target, childIndex: onItem) else {
+            throw Failure("DND-02 rejected the Materials row under the pointer")
+        }
+        try wait("DND-02 transfer finished") { result != nil && !explorer.busy }
+        guard result?.errors.isEmpty == true, result?.completed.map(\.path) == [destination.path] else {
+            throw Failure("DND-02 did not move the selected file to the exact target")
+        }
+        try checkDisk(moved: true)
+        result = nil
+        sendKey("z", code: 6, modifiers: .command, in: window, app: app)
+        try wait("DND-02 Undo finished") { result != nil && !explorer.busy }
+        guard result?.errors.isEmpty == true else { throw Failure("DND-02 Undo failed") }
+        try checkDisk(moved: false)
+        print("PASS · packaged DND-02 synthetic AppKit cancellation, drop, disk and one Command-Z")
     }
 
     private func checkExtractionAndProperties(in view: BrowserWindow, explorer: ExplorerApplication, app: NSApplication) throws {

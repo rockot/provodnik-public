@@ -9,14 +9,17 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$tmp/modules"
-fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
-iteration=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
-context=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
-creation=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
-layout=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
-properties=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
-extraction=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
-interrupted=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+# Focused runs use one fresh stand per route, created after compilation.
+if [[ "${1:-}" != "--drag-routes" ]]; then
+    fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
+    iteration=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
+    context=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
+    creation=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+    layout=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
+    properties=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+    extraction=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+    interrupted=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+fi
 sources=()
 for source in Sources/*.swift; do
     if [[ "$source" != Sources/main.swift ]]; then sources+=("$source"); fi
@@ -25,7 +28,7 @@ done
 build_zip_library "$tmp/zip" "$tmp/modules"
 xcrun --sdk macosx swiftc -g -swift-version 5 -target arm64-apple-macosx13.0 \
   -module-cache-path "$tmp/modules" "${sources[@]}" tests/native/WindowChecks.swift tests/native/IterationChecks.swift \
-  tests/native/ContextChecks.swift tests/native/TabChecks.swift tests/native/DropInfo.swift \
+  tests/native/ContextChecks.swift tests/native/TabChecks.swift tests/native/DragRouteChecks.swift \
   tests/native/OpenWithChecks.swift tests/native/ZipChecks.swift tests/native/ZipCreationChecks.swift tests/native/LayoutChecks.swift \
   tests/native/PropertiesChecks.swift tests/native/ExtractionChecks.swift \
   -I "$tmp/zip" -L "$tmp/zip" -lZIPFoundation -o "$tmp/windows"
@@ -49,7 +52,20 @@ check_extraction() {
     test "$status" -eq 137
     "$tmp/windows" "$interrupted" --0.2-05-extraction-resume
 }
-if [[ "${PROVODNIK_WINDOW_BACKTRACE:-}" = "1" ]]; then
+check_drag_routes() {
+    local drag_fixture route result=0
+    for route in DND-01 DND-02 DND-03 DND-04 DND-05 DND-06 DND-07 DND-08 DND-09-10 DND-11 DND-12 DND-CONFLICT; do
+        drag_fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+        echo "$route"
+        "$tmp/windows" "$drag_fixture" "$route" || result=1
+    done
+    test "$result" -eq 0
+    drag_fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+    with_volume "$drag_fixture" DND-VOLUME
+}
+if [[ "${1:-}" = "--drag-routes" ]]; then
+    check_drag_routes
+elif [[ "${PROVODNIK_WINDOW_BACKTRACE:-}" = "1" ]]; then
     xcrun lldb --batch -o run -k 'bt all' -- "$tmp/windows" "$fixture"
 elif [[ "${1:-}" = "--iteration" ]]; then
     with_volume "$iteration" --iteration
@@ -81,6 +97,7 @@ else
     "$tmp/windows" "$layout" --0.2-05-layout-resume
     "$tmp/windows" "$properties" --0.2-05-properties
     check_extraction
+    check_drag_routes
 fi
 if [[ "${PROVODNIK_SYSTEM_OPEN_WITH:-0}" = "1" && "${1:-}" != "--open-with-system" ]]; then
     "$tmp/windows" "$context" --open-with-system

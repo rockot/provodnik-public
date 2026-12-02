@@ -73,6 +73,7 @@ struct OperationResult {
     var stopped = false
     var trashLocations: [URL: URL] = [:]
     var removedDirectories: [URL] = []
+    var changedDirectories: Set<URL> = []
     var isDeletion = false
     var selectCompleted = true
 }
@@ -987,8 +988,14 @@ final class FileOperations {
             onProgress(index, sources.count, source)
             do {
                 try token.check()
+                let movingDirectory = mode == .move && self.directory(source)
                 if let written = try place(source, at: dest, mode: mode, token: token, conflict: conflict) {
                     result.completed.append(written)
+                    result.changedDirectories.insert(written.deletingLastPathComponent())
+                    if mode == .move {
+                        result.changedDirectories.insert(source.deletingLastPathComponent())
+                        if movingDirectory, !Self.exists(source) { result.removedDirectories.append(source) }
+                    }
                 } else {
                     result.skipped.append(source)
                 }
@@ -1236,6 +1243,11 @@ final class FileOperations {
         } else if journal.temporary.isEmpty {
             try finish()
         }
+    }
+
+    func historyDirectories(redo: Bool) -> Set<URL> {
+        let group = redo ? journal.redo.last : journal.undo.last
+        return Set((group ?? []).flatMap { [$0.from.deletingLastPathComponent(), $0.to.deletingLastPathComponent()] })
     }
 
     @discardableResult
