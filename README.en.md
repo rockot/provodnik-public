@@ -1,15 +1,16 @@
 # Provodnik for macOS
 
+**[Download for macOS · ZIP 0.2.2](https://github.com/rockot/provodnik-public/releases/download/v0.2.2/Provodnik-0.2.2-macOS-arm64.zip)** · [Latest release](https://github.com/rockot/provodnik-public/releases/latest)
+
 [Русский README](README.md) · [User guide](docs/USER-GUIDE.en.md) · [Build and test](docs/BUILDING.en.md)
 
 Provodnik is a native file manager for Apple silicon Macs running macOS 13 Ventura or later. It has a Windows Explorer–inspired layout with a folder tree, a sortable file table, and tabs. The app interface is in Russian. The English guide includes the menu labels you will see in the app.
 
 ## Install
 
-1. Sign in to GitHub and open the **macOS** workflow. Click the title of a successful run for the `master` branch, then scroll down its **Summary** page to **Artifacts**. [Master branch builds](https://github.com/rockot/provodnik-public/actions/workflows/build.yml?query=branch%3Amaster)
-2. Click `Provodnik-X.Y.Z-macOS-arm64` or its download icon. Extract the downloaded archive to get the app ZIP and `SHA256SUMS`. To verify the checksum, run `shasum -a 256 -c SHA256SUMS` from the directory with both files. Then extract the app ZIP. [GitHub artifact downloads](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts?tool=webui)
-3. Drag `Проводник.app` into **Applications**, or launch it from the extracted folder. The build is ad hoc signed. Follow Apple's instructions if macOS asks you to approve the first launch. [Apple's instructions](https://support.apple.com/en-us/102445)
-4. Choose the folders or volumes the app can access. To grant access later, choose **Файл → Выбрать доступную папку…** (*File → Choose a folder to grant access*) or use the `⋯` menu.
+1. Download the app ZIP using the link at the top. To verify it, place the ZIP and the checksum file in the same folder and run `shasum -a 256 -c SHA256SUMS`. [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.2/SHA256SUMS)
+2. Unzip the app and drag `Проводник.app` into **Applications**. The build is ad hoc signed. Follow Apple's instructions if macOS asks you to approve the first launch. [Apple's instructions](https://support.apple.com/en-us/102445)
+3. Choose the folders or volumes the app can access. To grant access later, choose **Файл → Выбрать доступную папку…** (*File → Choose a folder to grant access*) or use the `⋯` menu.
 
 ## Features in 0.2.2
 

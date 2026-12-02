@@ -1,14 +1,16 @@
 # Проводник для macOS
 
+**[Скачать для macOS · ZIP 0.2.2](https://github.com/rockot/provodnik-public/releases/download/v0.2.2/Provodnik-0.2.2-macOS-arm64.zip)** · [Последний релиз](https://github.com/rockot/provodnik-public/releases/latest)
+
 [English README](README.en.md) · [English user guide](docs/USER-GUIDE.en.md)
 
 Файловый менеджер для Apple silicon с macOS 13 Ventura или новее. В одном окне можно открыть несколько папок, переносить файлы между вкладками и отменять операции. Для повседневных команд используется Command. Например, ⌘X отмечает файлы, ⌘V переносит их в открытый каталог, ⌘Z отменяет перенос. Пробел открывает Quick Look.
 
 ## Установка
 
-1. Войдите в GitHub и откройте страницу сборок **macOS**. Нажмите на название успешного запуска для ветки `master`, затем прокрутите страницу **Summary** до раздела **Artifacts**. [Сборки ветки master](https://github.com/rockot/provodnik-public/actions/workflows/build.yml?query=branch%3Amaster)
-2. Нажмите `Provodnik-X.Y.Z-macOS-arm64` или значок скачивания рядом с ним. Распакуйте скачанный архив. Внутри будут ZIP приложения и `SHA256SUMS`. [Правила скачивания артефактов GitHub](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts?tool=webui)
-3. В папке с обоими файлами можно проверить контрольную сумму командой `shasum -a 256 -c SHA256SUMS`. Распакуйте ZIP приложения и перетащите «Проводник.app» в «Программы». Если macOS запросит подтверждение первого запуска, следуйте инструкции Apple. [Как открыть приложение на Mac](https://support.apple.com/en-us/102445)
+Ссылка вверху сразу скачивает ZIP приложения. Распакуйте его и перетащите «Проводник.app» в «Программы». Если macOS запросит подтверждение первого запуска, следуйте инструкции Apple. [Как открыть приложение на Mac](https://support.apple.com/en-us/102445)
+
+Контрольную сумму можно проверить командой `shasum -a 256 -c SHA256SUMS` в папке с ZIP и файлом контрольной суммы. [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.2/SHA256SUMS)
 
 В первом диалоге выберите папки или внешние тома, с которыми будете работать. Добавить каталоги позже можно через «Файл → Выбрать доступную папку…». В сборке 0.2.0 эта команда также есть в меню `⋯`. Настройки и разрешения хранятся в профиле текущего пользователя.
 
