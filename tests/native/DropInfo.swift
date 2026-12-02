@@ -24,9 +24,13 @@ final class DropInfo: NSObject, NSDraggingInfo {
         self.init(window: window, files: [file])
     }
 
-    init(window: NSWindow?, files: [URL]) {
+    convenience init(window: NSWindow?, files: [URL]) {
+        self.init(window: window, writers: files.map { $0 as NSURL })
+    }
+
+    init(window: NSWindow?, writers: [NSPasteboardWriting]) {
         draggingDestinationWindow = window
         super.init()
-        draggingPasteboard.writeObjects(files as [NSURL])
+        draggingPasteboard.writeObjects(writers)
     }
 }

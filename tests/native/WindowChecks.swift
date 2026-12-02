@@ -23,7 +23,8 @@ struct WindowChecks {
             _ = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: false) { _ in
                 do {
                     let checks = Checks(root: root, app: app, explorer: explorer)
-                    if args.contains("--resume") { try checks.resume() }
+                    if let id = args.last, let route = DragRoute(rawValue: id) { try checks.checkDragRoute(route) }
+                    else if args.contains("--resume") { try checks.resume() }
                     else if args.contains("--iteration") { try checks.runIteration() }
                     else if args.contains("--0.2-02") { try checks.checkZIPCreation(fault) }
                     else if args.contains("--0.2-03") { try checks.runContextChecks(fault) }
