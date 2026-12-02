@@ -6,8 +6,8 @@ Provodnik is a native file manager for Apple silicon Macs running macOS 13 Ventu
 
 ## Install
 
-1. Open a successful **macOS** workflow run and download the `Provodnik-X.Y.Z-macOS-arm64` artifact. It contains the app ZIP and `SHA256SUMS`. [GitHub Actions builds](https://github.com/rockot/provodnik-public/actions/workflows/build.yml)
-2. In the directory containing both files, run `shasum -a 256 -c SHA256SUMS`. Extract the app ZIP after the checksum passes.
+1. Sign in to GitHub and open the **macOS** workflow. Click the title of a successful run for the `master` branch, then scroll down its **Summary** page to **Artifacts**. [Master branch builds](https://github.com/rockot/provodnik-public/actions/workflows/build.yml?query=branch%3Amaster)
+2. Click `Provodnik-X.Y.Z-macOS-arm64` or its download icon. Extract the downloaded archive to get the app ZIP and `SHA256SUMS`. To verify the checksum, run `shasum -a 256 -c SHA256SUMS` from the directory with both files. Then extract the app ZIP. [GitHub artifact downloads](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts?tool=webui)
 3. Drag `Проводник.app` into **Applications**, or launch it from the extracted folder. The build is ad hoc signed. Follow Apple's instructions if macOS asks you to approve the first launch. [Apple's instructions](https://support.apple.com/en-us/102445)
 4. Choose the folders or volumes the app can access. To grant access later, choose **Файл → Выбрать доступную папку…** (*File → Choose a folder to grant access*) or use the `⋯` menu.
 
