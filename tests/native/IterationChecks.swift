@@ -81,7 +81,7 @@ extension Checks {
         let beforeSelection = view.selected
         let beforeScroll = view.tableScroll.contentView.bounds.origin
         let ordinary = try treeMenu(incoming)
-        try expect(titles(ordinary) == [Command.open, .openInNewTab, .copyPath, .cut, .rename, .trash, .delete, .properties].map(\.title),
+        try expect(titles(ordinary) == [Command.open, .openInNewTab, .copyPath, .cut, .rename, .trash, .delete, .share, .properties].map(\.title),
                    "TREE-01 ordinary folder action set")
         let row = treeRow(incoming)!
         view.tree.scrollRowToVisible(row)
@@ -140,16 +140,17 @@ extension Checks {
         explorer.favorites = [incoming, root.appendingPathComponent("Исчезнувшее закрепление")]
         view.rebuildTree()
         let pin = try treeMenu(incoming, kind: .favorite)
-        try expect(titles(pin) == [Command.open, .openInNewTab, .copyPath, .unpin, .properties].map(\.title), "TREE-03 favorite commands")
+        try expect(titles(pin) == [Command.open, .openInNewTab, .copyPath, .unpin, .share, .properties].map(\.title),
+                   "TREE-03 favorite commands")
         try invoke(pin, .unpin)
         let afterUnpin = try snapshot(files)
         try expect(!explorer.favorites.contains(incoming) && baseline == afterUnpin, "TREE-03 unpin only changes favorites")
         let rootMenu = try treeMenu(root, kind: .root)
-        try expect(titles(rootMenu) == [Command.open, .openInNewTab, .copyPath, .properties].map(\.title)
+        try expect(titles(rootMenu) == [Command.open, .openInNewTab, .copyPath, .share, .properties].map(\.title)
                    && view.treeContext(0) == nil && view.treeContext(-1) == nil, "TREE-03 root, group and empty commands")
         let volume = try treeMenu(mountedVolume)
         try expect(!FileOperations.sameVolume(mountedVolume, root) && titles(volume) == titles(rootMenu),
-                   "TREE-03 mounted APFS volume offers only navigation")
+                   "TREE-03 mounted APFS volume offers the same safe commands as the root")
         let unavailable = try treeMenu(explorer.favorites[0], kind: .favorite)
         try expect(titles(unavailable) == [Command.choose, .unpin].map(\.title), "TREE-03 unavailable favorite commands")
         print("PASS · TREE-03 safe node actions and unchanged disk after unpin")
