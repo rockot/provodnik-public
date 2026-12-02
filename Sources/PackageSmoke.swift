@@ -170,12 +170,18 @@ final class PackageSmoke {
         }
         guard destination.matches(application) else { throw Failure("The packaged app could not read the test application bundle") }
 
-        var launches: [(URL, [String], Bool)] = []
-        view.testingShareLaunch = { application, configuration, finish in
-            launches.append((application, configuration.arguments, configuration.createsNewApplicationInstance))
+        var launches: [(application: URL, files: [URL])] = []
+        let applicationServices = explorer.documentApplications
+        explorer.documentApplications = DocumentApplications(candidates: applicationServices.candidates,
+                                                               accepts: applicationServices.accepts) { files, application, finish in
+            launches.append((application, files))
             finish(nil)
         }
-        defer { view.testingFilePicker = nil; view.testingShareLaunch = nil; view.testingAlert = nil }
+        defer {
+            explorer.documentApplications = applicationServices
+            view.testingFilePicker = nil
+            view.testingAlert = nil
+        }
         var pickerOpened = false
         view.testingFilePicker = { _, complete in
             pickerOpened = true
@@ -205,8 +211,9 @@ final class PackageSmoke {
             throw Failure("One selected file has no native or Telegram destination")
         }
         guard app.sendAction(singleAction, to: singleSend.target, from: singleSend),
-              launches.count == 1, launches[0].0.path == application.path,
-              launches[0].1 == ["-sendpath", control.path], launches[0].2 else {
+              launches.count == 1, launches[0].application.path == application.path,
+              launches[0].files.allSatisfy(\.isFileURL),
+              launches[0].files.map(\.path) == [control.path] else {
             throw Failure("The packaged app did not dispatch the selected file")
         }
 
@@ -225,7 +232,9 @@ final class PackageSmoke {
         view.activateTab(0)
         view.navigate(inbound)
         guard app.sendAction(groupAction, to: groupSend.target, from: groupSend),
-              launches.count == 2, launches[1].1 == ["-sendpath"] + group.files.map(\.path) else {
+              launches.count == 2, launches[1].application.path == application.path,
+              launches[1].files.allSatisfy(\.isFileURL),
+              launches[1].files.map(\.path) == group.files.map(\.path) else {
             throw Failure("Sharing after changing tabs dispatched the wrong files")
         }
         let changed = project.appendingPathComponent("Прежний второй файл.txt")

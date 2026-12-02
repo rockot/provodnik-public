@@ -291,7 +291,6 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     private weak var dragNoticeSurface: NSView?
     private var dragNotice: (previous: String, displayed: String)?
     var testingFilePicker: ((NSOpenPanel, @escaping (URL?) -> Void) -> Void)?
-    var testingShareLaunch: ((URL, NSWorkspace.OpenConfiguration, @escaping (Error?) -> Void) -> Void)?
     var testingPropertiesRead: ((URL) throws -> Void)?
     private(set) var propertiesPanel: FilePropertiesPanel?
     private weak var deleteCancelButton: NSButton?
@@ -1156,19 +1155,13 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
             return
         }
         guard destination.matches(application) else { showError(SharingError.missing(application)); return }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.createsNewApplicationInstance = true
-        configuration.arguments = destination.arguments(for: targets.map(\.url))
-        let completion: (Error?) -> Void = { [weak self] error in
+        // A sandboxed app cannot pass launch arguments. Telegram handles the system's open-document event.
+        explorer.documentApplications.launch(targets.map(\.url), application) { [weak self] error in
             guard let error else { return }
             DispatchQueue.main.async {
                 guard let self, self.explorer.windows.contains(where: { $0 === self }) else { return }
                 self.showError(SharingError.launch(destination, error))
             }
-        }
-        if let testingShareLaunch { testingShareLaunch(application, configuration, completion) }
-        else {
-            NSWorkspace.shared.openApplication(at: application, configuration: configuration) { _, error in completion(error) }
         }
     }
 

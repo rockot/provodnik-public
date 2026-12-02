@@ -16,12 +16,6 @@ enum SharingDestination: String, CaseIterable {
               bundle.bundleIdentifier == rawValue, let executable = bundle.executableURL else { return false }
         return (try? executable.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     }
-
-    func arguments(for files: [URL]) -> [String] {
-        switch self {
-        case .telegramDesktop: ["-sendpath"] + files.map(\.path)
-        }
-    }
 }
 
 final class SharingMenu: NSMenu, NSMenuDelegate {
