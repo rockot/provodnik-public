@@ -31,6 +31,7 @@ Drag the divider between the tree and the file table to resize the panes. Drag a
 
 ## File operations
 
+- **Drag files and folders (0.2.3 candidate).** Drag files from the table onto a folder in the table or tree, or onto a tab. Drag ordinary folders from the tree into another branch or into the table. Hover to expand a collapsed folder. The highlighted row and status line show the destination and operation. The default is move on one volume and copy across volumes. While dragging, Option copies, Command moves, and Control creates a symbolic link. Command-Z undoes the transfer as one operation. [Acceptance scenarios](iterations/0.2-06.en.md)
 - **Move to Trash.** Select the items, press `⌫`, and confirm. The dialog shows the number of items. `⌘Z` restores the group. **Permanent deletion.** `⌘⌫` opens a separate confirmation and removes the items immediately after confirmation. Escape and Return choose **Отмена** (*Cancel*) in both dialogs. When an address, search, or rename field has focus, deletion keys edit text.
 - **Paste into a folder.** Right-click a folder and choose **Вставить в эту папку** to paste copied or cut objects into it. `⌘X` marks objects for a move. The files stay in place until you paste them. Escape clears a pending cut.
 - **Open with.** Choose **Открыть с помощью** to pick an app compatible with the selection. **Другое приложение…** lets you select an `.app` manually.

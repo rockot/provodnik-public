@@ -6,6 +6,8 @@ final class ExplorerTable: NSTableView {
     var prefix: (String) -> Bool = { _ in false }
     var context: (Int) -> NSMenu? = { _ in nil }
 
+    override func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
+
     override func keyDown(with event: NSEvent) {
         if event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
            let text = event.characters, text.allSatisfy({ $0.isLetter || $0.isNumber }),
@@ -22,6 +24,29 @@ final class ExplorerTree: NSOutlineView {
     var context: (Int) -> NSMenu? = { _ in nil }
     var open: (TreeNode) -> Void = { _ in }
     var testingContextPresentation: ((NSMenu, NSEvent) -> Void)?
+    var startedDrag = false
+    private weak var hoverTarget: TreeNode?
+    private var hoverWork: DispatchWorkItem?
+
+    override func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
+
+    func hover(on node: TreeNode?) {
+        guard node !== hoverTarget else { return }
+        hoverWork?.cancel()
+        hoverTarget = node
+        guard let node, isExpandable(node), !isItemExpanded(node) else { return }
+        let work = DispatchWorkItem { [weak self, weak node] in
+            guard let self, let node, self.row(forItem: node) >= 0 else { return }
+            self.expandItem(node)
+        }
+        hoverWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        hover(on: nil)
+        super.draggingExited(sender)
+    }
 
     override func menu(for event: NSEvent) -> NSMenu? {
         context(row(at: convert(event.locationInWindow, from: nil)))
@@ -35,8 +60,9 @@ final class ExplorerTree: NSOutlineView {
         let index = row(at: point)
         let node = index >= 0 && !frameOfOutlineCell(atRow: index).contains(point)
             ? item(atRow: index) as? TreeNode : nil
+        startedDrag = false
         super.mouseDown(with: event)
-        if let node { open(node) }
+        if !startedDrag, let node { open(node) }
     }
 
     private func showContext(_ event: NSEvent) {
@@ -248,6 +274,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     var finishSelection: (BrowserTab, Set<String>)?
     var testingAlert: ((NSAlert) -> NSApplication.ModalResponse)?
     var testingResult: ((OperationResult) -> Void)?
+    var testingDragModifiers: NSEvent.ModifierFlags?
     var testingFilePicker: ((NSOpenPanel, @escaping (URL?) -> Void) -> Void)?
     var testingPropertiesRead: ((URL) throws -> Void)?
     private(set) var propertiesPanel: FilePropertiesPanel?
@@ -421,6 +448,8 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         tree.open = { [weak self] node in self?.openTreeNode(node) }
         tree.setAccessibilityIdentifier("folders")
         tree.registerForDraggedTypes([.fileURL])
+        tree.setDraggingSourceOperationMask([.copy, .move, .link], forLocal: true)
+        tree.setDraggingSourceOperationMask(.copy, forLocal: false)
         let treeScroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 215, height: 500))
         treeScroll.hasVerticalScroller = true
         treeScroll.documentView = tree
@@ -2139,8 +2168,11 @@ extension BrowserWindow {
 
     private func history(redo: Bool, skip: Bool = false) {
         explorer.run(in: self, initial: redo ? "Повтор…" : "Отмена…") { [weak self, files = explorer.files] _ in
-            do { try files.changeHistory(redo: redo, skipConflicts: skip); return OperationResult() }
-            catch let error as OperationError {
+            do {
+                let parents = files.historyDirectories(redo: redo)
+                let changed = try files.changeHistory(redo: redo, skipConflicts: skip)
+                return OperationResult(changedDirectories: changed ? parents : [])
+            } catch let error as OperationError {
                 switch error {
                 case .collision, .changed:
                     DispatchQueue.main.async { self?.historyConflict(error, redo: redo) }
@@ -2258,37 +2290,72 @@ extension BrowserWindow {
         return tab.items[row].url as NSURL
     }
 
+    func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
+        guard let node = item as? TreeNode, node.kind == .folder, let url = node.url,
+              availableDirectory(url), !protectedDeletionPath(url), !explorer.busy else { return nil }
+        return url as NSURL
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
+                     willBeginAt screenPoint: NSPoint, forItems draggedItems: [Any]) {
+        tree.startedDrag = true
+    }
+
     private func dropURLs(_ sender: NSDraggingInfo) -> [URL] {
         sender.draggingPasteboard.readObjects(forClasses: [NSURL.self],
                                              options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     }
 
-    private func dropMode(_ first: URL, target: URL) -> Transfer {
-        let modifiers = NSEvent.modifierFlags
-        return FileOperations.dropMode(source: first, target: target, copy: modifiers.contains(.option),
-                                       move: modifiers.contains(.command), link: modifiers.contains(.control))
+    private func folderDrop(_ sender: NSDraggingInfo, target: URL)
+        -> (urls: [URL], mode: Transfer, operation: NSDragOperation)? {
+        guard !explorer.busy, availableDirectory(target), FileManager.default.isWritableFile(atPath: target.path) else {
+            return nil
+        }
+        let urls = dropURLs(sender)
+        let destination = target.resolvingSymlinksInPath().standardizedFileURL.path
+        guard let first = urls.first, urls.allSatisfy({ url in
+            guard FileOperations.exists(url) else { return false }
+            let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values?.isDirectory == true, values?.isSymbolicLink != true else { return true }
+            let source = url.resolvingSymlinksInPath().standardizedFileURL.path
+            return destination != source && !destination.hasPrefix(source == "/" ? "/" : source + "/")
+        }) else { return nil }
+
+        let modifiers = testingDragModifiers ?? NSEvent.modifierFlags
+        let copy = modifiers.contains(.option)
+        let move = modifiers.contains(.command)
+        let link = modifiers.contains(.control)
+        let volumeSource = urls.first { !FileOperations.sameVolume($0, target) } ?? first
+        var mode = FileOperations.dropMode(source: volumeSource, target: target, copy: copy, move: move, link: link)
+        let sourceMask = sender.draggingSourceOperationMask
+        // A copy-only sender can still be dropped on a same-volume folder.
+        if mode == .move, !move, !sourceMask.contains(.move), sourceMask.contains(.copy) { mode = .copy }
+        let operation: NSDragOperation = switch mode {
+        case .copy, .duplicate: .copy
+        case .move: .move
+        case .link: .link
+        }
+        guard sourceMask.contains(operation) else { return nil }
+        if mode == .move, urls.contains(where: {
+            $0.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path == destination
+        }) { return nil }
+        return (urls, mode, operation)
     }
 
     private func dragFeedback(_ sender: NSDraggingInfo, target: URL) -> NSDragOperation {
-        guard !explorer.busy, explorer.permits(target), let first = dropURLs(sender).first else { return [] }
-        let mode = dropMode(first, target: target)
-        let title = switch mode {
+        guard let drop = folderDrop(sender, target: target) else { return [] }
+        let title = switch drop.mode {
         case .copy, .duplicate: "Копировать"
         case .move: "Переместить"
         case .link: "Создать ссылку"
         }
         notice.stringValue = "\(title) → \(target.lastPathComponent)"
-        switch mode {
-        case .copy, .duplicate: return .copy
-        case .move: return .move
-        case .link: return .link
-        }
+        return drop.operation
     }
 
     private func acceptDrop(_ sender: NSDraggingInfo, at target: URL) -> Bool {
-        let urls = dropURLs(sender)
-        guard let first = urls.first, explorer.permits(target), !explorer.busy else { return false }
-        transfer(urls, to: target, mode: dropMode(first, target: target))
+        guard let drop = folderDrop(sender, target: target) else { return false }
+        transfer(drop.urls, to: target, mode: drop.mode)
         return true
     }
 
@@ -2344,14 +2411,21 @@ extension BrowserWindow {
 
     func outlineView(_ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo,
                      proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
-        guard let target = (item as? TreeNode)?.url else { return [] }
-        outlineView.setDropItem(item, dropChildIndex: NSOutlineViewDropOnItemIndex)
-        return dragFeedback(info, target: target)
+        guard let node = item as? TreeNode, let target = node.url, node.kind != .missing else {
+            tree.hover(on: nil)
+            return []
+        }
+        let operation = dragFeedback(info, target: target)
+        tree.hover(on: operation.isEmpty ? nil : node)
+        if !operation.isEmpty { outlineView.setDropItem(node, dropChildIndex: NSOutlineViewDropOnItemIndex) }
+        return operation
     }
 
     func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo,
                      item: Any?, childIndex index: Int) -> Bool {
-        guard let target = (item as? TreeNode)?.url else { return false }
+        tree.hover(on: nil)
+        guard index == NSOutlineViewDropOnItemIndex, let node = item as? TreeNode,
+              node.kind != .missing, let target = node.url else { return false }
         return acceptDrop(info, at: target)
     }
 }

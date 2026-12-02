@@ -52,14 +52,19 @@ check_extraction() {
     test "$status" -eq 137
     "$tmp/windows" "$interrupted" --0.2-05-extraction-resume
 }
-if [[ "${1:-}" = "--drag-routes" ]]; then
-    result=0
-    for route in DND-01 DND-02 DND-03 DND-04; do
-        fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+check_drag_routes() {
+    local drag_fixture route result=0
+    for route in DND-01 DND-02 DND-03 DND-04 DND-05 DND-06 DND-07 DND-08 DND-09-10 DND-12 DND-CONFLICT; do
+        drag_fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
         echo "$route"
-        "$tmp/windows" "$fixture" "$route" || result=1
+        "$tmp/windows" "$drag_fixture" "$route" || result=1
     done
-    exit "$result"
+    test "$result" -eq 0
+    drag_fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+    with_volume "$drag_fixture" DND-VOLUME
+}
+if [[ "${1:-}" = "--drag-routes" ]]; then
+    check_drag_routes
 elif [[ "${PROVODNIK_WINDOW_BACKTRACE:-}" = "1" ]]; then
     xcrun lldb --batch -o run -k 'bt all' -- "$tmp/windows" "$fixture"
 elif [[ "${1:-}" = "--iteration" ]]; then
@@ -92,6 +97,7 @@ else
     "$tmp/windows" "$layout" --0.2-05-layout-resume
     "$tmp/windows" "$properties" --0.2-05-properties
     check_extraction
+    check_drag_routes
 fi
 if [[ "${PROVODNIK_SYSTEM_OPEN_WITH:-0}" = "1" && "${1:-}" != "--open-with-system" ]]; then
     "$tmp/windows" "$context" --open-with-system
