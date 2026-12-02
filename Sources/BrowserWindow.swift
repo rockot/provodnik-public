@@ -1127,8 +1127,9 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         showAlert(alert) { [weak self] response in
             guard let self, self.explorer.windows.contains(where: { $0 === self }) else { return }
             let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
-            if index == 0 { self.chooseSharingApplication() }
-            else if pinned.indices.contains(index - 1) {
+            if index == 0 {
+                DispatchQueue.main.async { [weak self] in self?.chooseSharingApplication() }
+            } else if pinned.indices.contains(index - 1) {
                 self.explorer.defaults.removeObject(forKey: pinned[index - 1].preferenceKey)
             }
         }

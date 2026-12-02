@@ -176,8 +176,18 @@ final class PackageSmoke {
             finish(nil)
         }
         defer { view.testingFilePicker = nil; view.testingShareLaunch = nil; view.testingAlert = nil }
-        view.testingFilePicker = { _, complete in complete(nil) }
-        view.chooseSharingApplication()
+        var pickerOpened = false
+        view.testingFilePicker = { _, complete in
+            pickerOpened = true
+            complete(nil)
+        }
+        view.perform(.configureShare)
+        try wait("settings sheet for sharing") { window.attachedSheet != nil }
+        guard let settings = window.attachedSheet else { throw Failure("Sharing settings have no native sheet") }
+        sendKey("\r", code: 36, in: settings, app: app)
+        try wait("file picker opened after confirming the sharing settings") {
+            pickerOpened && window.attachedSheet == nil
+        }
         guard explorer.defaults.string(forKey: destination.preferenceKey) == nil else {
             throw Failure("The cancelled picker added an application")
         }
