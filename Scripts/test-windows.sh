@@ -28,7 +28,7 @@ done
 build_zip_library "$tmp/zip" "$tmp/modules"
 xcrun --sdk macosx swiftc -g -swift-version 5 -target arm64-apple-macosx13.0 \
   -module-cache-path "$tmp/modules" "${sources[@]}" tests/native/WindowChecks.swift tests/native/IterationChecks.swift \
-  tests/native/ContextChecks.swift tests/native/TabChecks.swift tests/native/DropInfo.swift tests/native/DragRouteChecks.swift \
+  tests/native/ContextChecks.swift tests/native/TabChecks.swift tests/native/DragRouteChecks.swift \
   tests/native/OpenWithChecks.swift tests/native/ZipChecks.swift tests/native/ZipCreationChecks.swift tests/native/LayoutChecks.swift \
   tests/native/PropertiesChecks.swift tests/native/ExtractionChecks.swift \
   -I "$tmp/zip" -L "$tmp/zip" -lZIPFoundation -o "$tmp/windows"

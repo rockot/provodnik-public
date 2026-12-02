@@ -1,5 +1,6 @@
 import AppKit
 
+// A synthetic dragging session for window tests and the packaged smoke check.
 final class DropInfo: NSObject, NSDraggingInfo {
     let draggingDestinationWindow: NSWindow?
     let draggingPasteboard = NSPasteboard.withUniqueName()
