@@ -66,16 +66,22 @@ check_drag_routes() {
 }
 check_pinned_open_with() {
     local pinned_fixture scenario result=0
+    pinned_fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+    "$tmp/windows" "$pinned_fixture" PIN-CONTROL || return 1
     for scenario in PIN-01 PIN-02 PIN-03 PIN-04 PIN-05 PIN-06 PIN-07 PIN-08; do
         pinned_fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
         echo "$scenario"
         if "$tmp/windows" "$pinned_fixture" "$scenario"; then
             if [[ "$scenario" = PIN-07 ]]; then
-                "$tmp/windows" "$pinned_fixture" PIN-07-resume || result=1
+                if "$tmp/windows" "$pinned_fixture" PIN-07-resume && "$tmp/windows" "$pinned_fixture" PIN-07-unpinned; then
+                    echo "PASS · PIN-07"
+                else
+                    result=1
+                fi
             fi
         else
             if [[ "$scenario" = PIN-07 ]]; then
-                echo "SKIP · PIN-07-resume (pin was not created)"
+                echo "SKIP · PIN-07-resume and PIN-07-unpinned (pin was not created)"
             fi
             result=1
         fi
