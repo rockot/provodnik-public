@@ -8,7 +8,7 @@ This list covers the work remaining after the verified 0.2.2 build. The first gr
 
 1. **File dragging (48).** The automated acceptance and signed ZIP checks passed for the 0.2.3 candidate. The window suite covers moves within the table, both directions between the table and tree, moves between tree branches, and drops onto tabs. It also checks Undo, modifiers, name conflicts and a second volume. The physical trackpad retake remains a follow-up. [Scenarios and results](iterations/0.2-06.en.md)
 2. **Share (1).** Implemented in the local 0.2.4 candidate. Opening the macOS share picker and pinning the installed Telegram Desktop were verified from the unpacked build. On macOS, Provodnik delivers file URLs through Launch Services. A local receiver verified exact filenames and contents from the sandboxed sender. The user confirmed that sharing via Telegram works on December 4, 2026. A separate restart with the pin and changes to system extension availability remain follow-ups. [Acceptance scenarios](iterations/0.2-07.md)
-3. **Pinned application (8).** Next feature. Pin a compatible application from Open With, then open the whole selection in one step and preserve the system default. Eight window tests and two checks from the unpacked ZIP define acceptance. [Acceptance spec](iterations/0.2-08.en.md)
+3. **Pinned application (8).** Verified in the signed 0.2.5 candidate. The eight window cases, regression suites and two real editor checks from the unpacked ZIP passed. [Acceptance results](iterations/0.2-08-results.md)
 4. **Advanced actions (9).** Offer Copy Path and management of the pinned application when applicable. An explicit submenu and holding Option in the open menu expose the same actions for the original target. Check key release, right-click, Control-click, keyboard access and Option-drag copying.
 
 **Second group (49).** Add Downloads, Documents and Desktop alongside user pins. Locations include Home, the current Mac, its startup disk, mounted volumes and available iCloud Drive and Google Drive folders. Network lists mounted network volumes. Trash opens the system Trash and uses the existing confirmation and Undo on drop. Verify the paths for local Desktop and Documents folders and a single connected Google Drive account. Check folder expansion, a test-file drop onto a valid folder, an absent provider, a newly mounted volume, an empty Network list, and confirming or cancelling a drop onto Trash. Full provider status and server connections remain in items 35–37. [Finder sidebar](https://support.apple.com/guide/mac-help/organize-your-files-in-the-finder-mchle9f0a1b2/mac) · [Drive for desktop](https://support.google.com/drive/answer/12178485)
@@ -22,7 +22,7 @@ This list covers the work remaining after the verified 0.2.2 build. The first gr
 5. Set and clear **one-to-five-star ratings** with metadata that follows the item through file operations.
 6. **Open in Terminal** with the correct working directory.
 7. **Show Get Info in Finder** for the selected item, subject to sandbox support.
-8. **Open in a pinned application** when it supports the selection.
+8. **Open in a pinned application** when it supports the selection. Verified in 0.2.5.
 9. Expose **advanced actions** through an explicit menu entry and the Option key.
 10. **Customize the context menu**.
 
