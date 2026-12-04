@@ -49,9 +49,10 @@ extension Checks {
         var handlers = ["txt": [editorA, editorB], "png": [editorB], "pdf": [pdfViewer]]
         var launches: [(files: [URL], app: URL)] = []
         var launchError: Error?
+        func resolvedPath(_ url: URL) -> String { url.resolvingSymlinksInPath().standardizedFileURL.path }
         explorer.documentApplications = DocumentApplications(
             candidates: { handlers[$0.pathExtension] ?? [] },
-            accepts: { file, app in handlers[file.pathExtension]?.contains { $0.path == app.path } == true },
+            accepts: { file, app in handlers[file.pathExtension]?.contains { resolvedPath($0) == resolvedPath(app) } == true },
             launch: { files, app, finish in
                 launches.append((files, app))
                 finish(launchError)
@@ -97,7 +98,7 @@ extension Checks {
         func requireLaunch(_ count: Int, app: URL = editorB, indexes: [Int]) throws {
             try wait("pinned open-with request \(count)") { launches.count >= count }
             let last = launches[count - 1]
-            try expect(launches.count == count && last.app.path == app.path && last.files.count == indexes.count
+            try expect(launches.count == count && resolvedPath(last.app) == resolvedPath(app) && last.files.count == indexes.count
                        && Set(last.files.map(\.path)) == Set(indexes.map { files[$0].path }),
                        "one request for the entire original selection in the exact pinned app")
         }
@@ -231,7 +232,9 @@ extension Checks {
             try expect(quick()?.isEnabled == true && launches.isEmpty, "pin saved before process exit")
             try expect(explorer.defaults.synchronize(), "flush test profile before restart")
         case .resume:
-            try dispatchContextItem(quick())
+            let restored = quick()
+            try expect(restored?.isEnabled == true, "PIN-07 restored quick command, editor=\(explorer.pinnedEditor.url?.path ?? "nil"), expected=\(editorB.path)" + debugState())
+            try dispatchContextItem(restored)
             try requireLaunch(1, indexes: [0])
             try dispatchContextItem(management("Снять закрепление", fromFile: true))
             try expectNoQuick("a removed pin", absent: true)

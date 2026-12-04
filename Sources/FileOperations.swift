@@ -80,6 +80,7 @@ struct OperationResult {
 
 struct DeletionTarget {
     let url: URL
+    var isRegularFile: Bool { identity.kind == S_IFREG }
     fileprivate let parent: URL
     fileprivate let parentIdentity: ObjectIdentity
     fileprivate let identity: ObjectIdentity

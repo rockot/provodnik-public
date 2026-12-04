@@ -3,6 +3,26 @@ import ZIPFoundation
 
 // Exercise the distributed binary with an isolated preference domain and files created inside its sandbox.
 final class PackageSmoke {
+    // Reuse a UUID across real UI launches without changing the user's tabs, grants or pinned editor.
+    static func pinnedOpenFixture(session: UUID) throws -> ExplorerApplication {
+        let name = "provodnik-pin-" + session.uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
+            .resolvingSymlinksInPath().standardizedFileURL
+        if !FileManager.default.fileExists(atPath: root.path) {
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+            for label in ["A", "B", "C", "D", "E", "F"] {
+                let file = root.appendingPathComponent("PIN-" + label + ".txt")
+                try Data("Документ \(label) · \(session.uuidString)\n".utf8).write(to: file)
+            }
+        }
+        guard let defaults = UserDefaults(suiteName: "dev.rockot.provodnik." + name) else {
+            throw Failure("No isolated preferences for PIN acceptance")
+        }
+        print("PIN fixture · \(root.path) · PID \(ProcessInfo.processInfo.processIdentifier)")
+        fflush(stdout)
+        return try ExplorerApplication(defaults: defaults, storage: root.appendingPathComponent(".journal"), testRoot: root)
+    }
+
     private let root: URL
     private let defaultsName = "dev.rockot.provodnik.package-check." + UUID().uuidString
     private let files = FileManager.default

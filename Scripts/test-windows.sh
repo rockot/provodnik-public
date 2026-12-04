@@ -126,6 +126,7 @@ else
     "$tmp/windows" "$properties" --0.2-05-properties
     check_extraction
     check_drag_routes
+    check_pinned_open_with
 fi
 if [[ "${PROVODNIK_SYSTEM_OPEN_WITH:-0}" = "1" && "${1:-}" != "--open-with-system" ]]; then
     "$tmp/windows" "$context" --open-with-system

@@ -19,11 +19,14 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     var testingAccess: ((URL) -> Bool)?
     var quitForTest: (() -> Void)?
     var documentApplications = DocumentApplications.system
+    let pinnedEditor: PinnedEditor
     private weak var fileMenu: NSMenu?
+    private weak var pinnedFileMenuItem: NSMenuItem?
 
     init(defaults: UserDefaults = .standard, storage: URL? = nil, testRoot: URL? = nil,
          hook: @escaping FileOperations.Hook = { _, _ in }) throws {
         self.defaults = defaults
+        pinnedEditor = PinnedEditor(defaults: defaults)
         self.testRoot = testRoot
         access = AccessStore(defaults: defaults)
         let base = storage ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -207,12 +210,17 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard menu === fileMenu else { return }
         let window = front
+        if let item = pinnedFileMenuItem, item.menu === menu { menu.removeItem(item) }
         for (command, replacement) in [(Command.openWith, window?.openWithMenuItem()),
                                        (.share, window?.shareMenuItem())] {
             guard let item = menu.item(withTitle: command.title) else { continue }
             let index = menu.index(of: item)
             menu.removeItem(at: index)
             menu.insertItem(replacement ?? menuItem(command), at: index)
+        }
+        if let quick = window?.pinnedOpenMenuItem(), let openWith = menu.item(withTitle: Command.openWith.title) {
+            menu.insertItem(quick, at: menu.index(of: openWith))
+            pinnedFileMenuItem = quick
         }
     }
 

@@ -990,6 +990,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
                                                action: { [weak self] in self?.promptForExtraction(archive) }), at: archiveIndex + 2)
             }
             let propertyURLs = selected
+            if let quick = pinnedOpenMenuItem() { menu.insertItem(quick, at: 1) }
             menu.addItem(shareMenuItem(for: propertyURLs))
             menu.addItem(windowMenuItem(.properties, enabled: { !propertyURLs.isEmpty }, action: { [weak self] in
                 self?.showProperties(propertyURLs)
@@ -1061,8 +1062,35 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         })
         picker.title = "Другое приложение…"
         submenu.addItem(picker)
+        if files.allSatisfy(\.isRegularFile) {
+            submenu.addItem(.separator())
+            let pin = windowMenuItem(.openWith, enabled: { true }) { [weak self] in
+                self?.chooseApplication(for: files, pin: true)
+            }
+            pin.title = "Закрепить приложение…"
+            submenu.addItem(pin)
+            if let editor = explorer.pinnedEditor.url {
+                let unpin = windowMenuItem(.openWith, enabled: { [weak self] in self?.explorer.pinnedEditor.url == editor }) { [weak self] in
+                    self?.explorer.pinnedEditor.set(nil)
+                }
+                unpin.title = "Снять закрепление"
+                submenu.addItem(unpin)
+            }
+        }
         top.submenu = submenu
         return top
+    }
+
+    func pinnedOpenMenuItem() -> NSMenuItem? {
+        guard let editor = explorer.pinnedEditor.url else { return nil }
+        let files = openWithSelection
+        guard !files.isEmpty, files.allSatisfy(\.isRegularFile),
+              (try? validateApplication(editor, for: files)) != nil else { return nil }
+        let item = windowMenuItem(.openWith, enabled: { [weak self] in self?.explorer.pinnedEditor.url == editor }) { [weak self] in
+            self?.launch(editor, with: files)
+        }
+        item.title = "Открыть в " + DocumentApplications.title(editor)
+        return item
     }
 
     private func shareTargets(_ urls: [URL]) -> [DeletionTarget] {
@@ -1175,34 +1203,41 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         return files
     }
 
-    private func chooseApplication(for files: [DeletionTarget]) {
+    private func chooseApplication(for files: [DeletionTarget], pin: Bool = false) {
         chooseFile(ofType: .applicationBundle, startingAt: FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask).first,
-                   title: "Выберите приложение для выделенных файлов.", prompt: "Открыть") { [weak self] app in
-            if let app { self?.launch(app, with: files) }
+                   title: "Выберите приложение для выделенных файлов.", prompt: pin ? "Закрепить" : "Открыть") { [weak self] app in
+            guard let self, let app, self.explorer.windows.contains(where: { $0 === self }) else { return }
+            if pin {
+                do {
+                    try self.validateApplication(app, for: files)
+                    self.explorer.pinnedEditor.set(app)
+                } catch { self.showError(error) }
+            } else { self.launch(app, with: files) }
+        }
+    }
+
+    private func validateApplication(_ application: URL, for files: [DeletionTarget]) throws {
+        let fileManager = FileManager.default
+        for file in files where !FileOperations.isCurrent(file) || !explorer.permits(file.url)
+            || !fileManager.isReadableFile(atPath: file.url.path) {
+            throw OperationError.unavailable(file.url)
+        }
+        var directory: ObjCBool = false
+        guard application.pathExtension.lowercased() == "app",
+              fileManager.fileExists(atPath: application.path, isDirectory: &directory), directory.boolValue else {
+            throw OpenWithError.missing(application)
+        }
+        if let file = files.first(where: { !explorer.documentApplications.accepts($0.url, application) }) {
+            throw OpenWithError.incompatible(application, file.url)
         }
     }
 
     private func launch(_ application: URL, with files: [DeletionTarget]) {
         guard explorer.windows.contains(where: { $0 === self }) else { return }
-        let services = explorer.documentApplications
-        let fileManager = FileManager.default
-        for file in files where !FileOperations.isCurrent(file) || !explorer.permits(file.url)
-            || !fileManager.isReadableFile(atPath: file.url.path) {
-            showError(OperationError.unavailable(file.url))
-            return
-        }
-        var directory: ObjCBool = false
-        guard application.pathExtension.lowercased() == "app",
-              fileManager.fileExists(atPath: application.path, isDirectory: &directory), directory.boolValue else {
-            showError(OpenWithError.missing(application))
-            return
-        }
+        do { try validateApplication(application, for: files) }
+        catch { showError(error); return }
         let urls = files.map(\.url)
-        if let file = urls.first(where: { !services.accepts($0, application) }) {
-            showError(OpenWithError.incompatible(application, file))
-            return
-        }
-        services.launch(urls, application) { [weak self] error in
+        explorer.documentApplications.launch(urls, application) { [weak self] error in
             guard let error else { return }
             DispatchQueue.main.async {
                 guard let self, self.explorer.windows.contains(where: { $0 === self }) else { return }

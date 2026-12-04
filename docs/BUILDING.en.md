@@ -25,6 +25,7 @@ Scripts/smoke-package.sh "$zip" "$sums"
 - The window suite opens native AppKit windows and checks menus, shortcuts, archive operations, properties, and layout against temporary fixtures.
 - The supplemental suite exercises drag-and-drop handlers, cancellation, and controlled write failures.
 - The package verifier checks the SHA-256 digest, signature, app icon, arm64 architecture, and minimum macOS version. The smoke test runs the app from a temporary extraction with isolated settings.
+- To repeat PIN-09 and PIN-10, launch the unpacked executable with `--package-pinned-open <UUID>`. Reuse the same UUID across three launches. It creates six distinct TXT files and isolates test preferences. Use the normal menus, editor and application picker. [Acceptance steps](iterations/0.2-08.en.md)
 
 ## Build outputs
 
