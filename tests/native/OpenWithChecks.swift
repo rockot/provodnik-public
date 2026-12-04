@@ -3,10 +3,14 @@ import UniformTypeIdentifiers
 
 extension Checks {
     func fileCommand(_ command: Command) -> NSMenuItem? {
+        fileCommand(command.title)
+    }
+
+    func fileCommand(_ title: String) -> NSMenuItem? {
         let file = app.mainMenu?.items.compactMap(\.submenu).first { $0.title == "Файл" }
         if let file { file.delegate?.menuNeedsUpdate?(file) }
         file?.update()
-        return file?.item(withTitle: command.title)
+        return file?.item(withTitle: title)
     }
 
     func checkOpenWith() throws {
@@ -43,7 +47,8 @@ extension Checks {
             try top(fromFile)?.submenu?.item(withTitle: title)
         }
         func actions(_ fromFile: Bool) throws -> [String] {
-            try top(fromFile)?.submenu?.items.filter { !$0.isSeparatorItem && $0.title != "Другое приложение…" }.map(\.title) ?? []
+            let management = ["Другое приложение…", "Закрепить приложение…", "Снять закрепление"]
+            return try top(fromFile)?.submenu?.items.filter { !$0.isSeparatorItem && !management.contains($0.title) }.map(\.title) ?? []
         }
         func assertCall(_ index: Int, app: URL, files: [URL], _ label: String) throws {
             let actual = calls.indices.contains(index) ? calls[index] : nil

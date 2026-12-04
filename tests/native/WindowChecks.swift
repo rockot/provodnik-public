@@ -24,6 +24,7 @@ struct WindowChecks {
                 do {
                     let checks = Checks(root: root, app: app, explorer: explorer)
                     if let id = args.last, let route = DragRoute(rawValue: id) { try checks.checkDragRoute(route) }
+                    else if let id = args.last, let scenario = PinnedOpenWithCase(rawValue: id) { try checks.checkPinnedOpenWith(scenario) }
                     else if args.contains("--resume") { try checks.resume() }
                     else if args.contains("--iteration") { try checks.runIteration() }
                     else if args.contains("--0.2-02") { try checks.checkZIPCreation(fault) }

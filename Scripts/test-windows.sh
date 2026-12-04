@@ -9,8 +9,8 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$tmp/modules"
-# Focused runs use one fresh stand per route, created after compilation.
-if [[ "${1:-}" != "--drag-routes" ]]; then
+# These focused runs create a fresh stand for each case after compilation.
+if [[ "${1:-}" != "--drag-routes" && "${1:-}" != "--pinned-open-with" ]]; then
     fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
     iteration=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
     context=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
@@ -29,7 +29,8 @@ build_zip_library "$tmp/zip" "$tmp/modules"
 xcrun --sdk macosx swiftc -g -swift-version 5 -target arm64-apple-macosx13.0 \
   -module-cache-path "$tmp/modules" "${sources[@]}" tests/native/WindowChecks.swift tests/native/IterationChecks.swift \
   tests/native/ContextChecks.swift tests/native/TabChecks.swift tests/native/DragRouteChecks.swift \
-  tests/native/OpenWithChecks.swift tests/native/ZipChecks.swift tests/native/ZipCreationChecks.swift tests/native/LayoutChecks.swift \
+  tests/native/OpenWithChecks.swift tests/native/PinnedOpenWithChecks.swift \
+  tests/native/ZipChecks.swift tests/native/ZipCreationChecks.swift tests/native/LayoutChecks.swift \
   tests/native/PropertiesChecks.swift tests/native/ExtractionChecks.swift \
   -I "$tmp/zip" -L "$tmp/zip" -lZIPFoundation -o "$tmp/windows"
 with_volume() {
@@ -63,7 +64,28 @@ check_drag_routes() {
     drag_fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
     with_volume "$drag_fixture" DND-VOLUME
 }
-if [[ "${1:-}" = "--drag-routes" ]]; then
+check_pinned_open_with() {
+    local pinned_fixture scenario result=0
+    for scenario in PIN-01 PIN-02 PIN-03 PIN-04 PIN-05 PIN-06 PIN-07 PIN-08; do
+        pinned_fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+        echo "$scenario"
+        if "$tmp/windows" "$pinned_fixture" "$scenario"; then
+            if [[ "$scenario" = PIN-07 ]]; then
+                "$tmp/windows" "$pinned_fixture" PIN-07-resume || result=1
+            fi
+        else
+            if [[ "$scenario" = PIN-07 ]]; then
+                echo "SKIP · PIN-07-resume (pin was not created)"
+            fi
+            result=1
+        fi
+    done
+    return "$result"
+}
+if [[ "${1:-}" = "--pinned-open-with" ]]; then
+    check_pinned_open_with
+    exit
+elif [[ "${1:-}" = "--drag-routes" ]]; then
     check_drag_routes
 elif [[ "${PROVODNIK_WINDOW_BACKTRACE:-}" = "1" ]]; then
     xcrun lldb --batch -o run -k 'bt all' -- "$tmp/windows" "$fixture"
