@@ -18,7 +18,6 @@ extension Checks {
         let more = "Дополнительные команды"
         let copy = Command.copyPath.title
         let pin = "Закрепить приложение…"
-        let unpin = "Снять закрепление"
         let names = ["Договор.txt", "Смета.csv"]
         let files = names.map { source.appendingPathComponent($0) }
         let folder = source.appendingPathComponent("Материалы", isDirectory: true)
@@ -29,6 +28,10 @@ extension Checks {
         var alert = ""
         guard let editor = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") else {
             throw NSError(domain: "TextEdit missing from test Mac", code: 1)
+        }
+        let unpin = "Открепить " + DocumentApplications.title(editor)
+        func isAdvancedTitle(_ title: String) -> Bool {
+            title == copy || title == pin || title == "Снять закрепление" || title.hasPrefix("Открепить ")
         }
         var pickerResult: URL? = editor
         view.testingFilePicker = { _, finish in pickerCalls += 1; finish(pickerResult) }
@@ -55,12 +58,36 @@ extension Checks {
             return menu
         }
         func visible(_ menu: NSMenu, option: Bool) -> [NSMenuItem] {
-            menu.items.filter { !$0.isHidden && !$0.isSeparatorItem &&
-                (!$0.isAlternate || (option && $0.keyEquivalentModifierMask.contains(.option))) }
+            // AppKit can model an Option row as an alternate of the preceding primary row.
+            var rows: [NSMenuItem] = []
+            var primary: NSMenuItem?
+            for item in menu.items {
+                if !item.isAlternate { primary = item }
+                guard !item.isHidden && !item.isSeparatorItem else { continue }
+                if item.isAlternate {
+                    guard option && item.keyEquivalentModifierMask == .option else { continue }
+                    if let primary, primary.keyEquivalent == item.keyEquivalent, rows.last === primary {
+                        rows.removeLast()
+                    }
+                }
+                rows.append(item)
+            }
+            return rows
+        }
+        func advancedPaths(in menu: NSMenu, option: Bool, parent: [String] = []) -> [[String]] {
+            var paths: [[String]] = []
+            for item in visible(menu, option: option) {
+                let path = parent + [item.title]
+                if item.title == more || isAdvancedTitle(item.title) { paths.append(path) }
+                if let submenu = item.submenu {
+                    paths += advancedPaths(in: submenu, option: option, parent: path)
+                }
+            }
+            return paths
         }
         func actions(_ menu: NSMenu, option: Bool = false) throws -> [NSMenuItem] {
             if option {
-                return visible(menu, option: true).filter { [copy, pin, unpin].contains($0.title) }
+                return visible(menu, option: true).filter { isAdvancedTitle($0.title) }
             }
             let parents = visible(menu, option: false).filter { $0.title == more }
             try expect(parents.count == 1 && parents[0].isEnabled, "\(scenario.rawValue) — требуется подменю «\(more)»")
@@ -76,10 +103,19 @@ extension Checks {
             let items = try actions(menu, option: option)
             try expect(items.map(\.title) == wanted && items.allSatisfy(\.isEnabled),
                        "\(scenario.rawValue) — состав и порядок: \(items.map(\.title)), ожидалось \(wanted)")
-            if !option {
-                try expect(visible(menu, option: false).allSatisfy { ![copy, pin, unpin].contains($0.title) },
-                           "duplicate advanced action at top level")
-            }
+            let expectedPaths = option ? wanted.map { [$0] } : [[more]] + wanted.map { [more, $0] }
+            let actualPaths = advancedPaths(in: menu, option: option)
+            try expect(actualPaths == expectedPaths,
+                       "\(scenario.rawValue) — маршруты команд: \(actualPaths), ожидалось \(expectedPaths)")
+        }
+        func compareModes(plain: NSMenu, held: NSMenu, wanted: [String]) throws {
+            try checkItems(plain, wanted)
+            try checkItems(held, wanted, option: true)
+            let before = visible(plain, option: false).map(\.title)
+            let expected = before.flatMap { $0 == more ? wanted : [$0] }
+            let during = visible(held, option: true).map(\.title)
+            try expect(Set(before).count == before.count && during == expected,
+                       "\(scenario.rawValue) — строки при ⌥: \(during), ожидалось \(expected)")
         }
         func checkPaths(_ urls: [URL]) throws {
             try expect(board.string(forType: .string) == urls.map(\.path).joined(separator: "\n"),
@@ -114,10 +150,22 @@ extension Checks {
         switch scenario {
         case .control:
             let menu = try listMenu(files[0])
-            try expect(menu.item(withTitle: Command.openWith.title)?.submenu != nil, "existing Open With submenu")
+            guard let openWith = menu.item(withTitle: Command.openWith.title)?.submenu else {
+                throw NSError(domain: "Missing Open With submenu", code: 1)
+            }
             try expect(view.selected.map(\.path) == orderedFiles.map(\.path), "existing table menu selection" + debugState())
             key(8, "c", [.option, .command])
             try checkPaths(orderedFiles)
+            // Inject an extra route into this detached menu to exercise the duplicate check on the baseline build.
+            let before = advancedPaths(in: menu, option: false)
+            let extra = NSMenuItem(title: copy, action: nil, keyEquivalent: "")
+            openWith.addItem(extra)
+            let after = advancedPaths(in: menu, option: false)
+            let extraPath = [Command.openWith.title, copy]
+            try expect(before.contains { $0.last == copy } && !before.contains(extraPath) &&
+                       after.contains(extraPath) && after.filter { $0 != extraPath } == before,
+                       "audit detects a second Copy Path route even inside Open With")
+            openWith.removeItem(extra)
         case .contents:
             try checkItems(listMenu(files[0]), [copy, pin])
             try checkItems(listMenu(folder), [copy])
@@ -162,6 +210,7 @@ extension Checks {
                 try expect(explorer.pinnedEditor.url?.path == editor.path, "rejected replacement keeps pin")
                 try dispatchContextItem(command(listMenu(files[0], option: option), unpin, option: option))
                 try expect(explorer.pinnedEditor.url == nil && launches == 0, "unpin without launching")
+                try checkItems(listMenu(files[0], option: option), [copy, pin], option: option)
             }
             try expect(pickerCalls == 6, "exactly one picker per pin action")
             var finishPicker: ((URL?) -> Void)?
@@ -178,11 +227,21 @@ extension Checks {
             explorer.pinnedEditor.set(editor)
             let oldCount = board.changeCount
             for control in [false, true] {
-                try checkItems(listMenu(files[0], control: control), [copy, pin, unpin])
-                try checkItems(listMenu(files[0], option: true, control: control), [copy, pin, unpin], option: true)
-                try checkItems(treeMenu(control: control, option: true), [copy], option: true)
+                for (selection, clicked, wanted) in [
+                    ([names[0]], files[0], [copy, pin, unpin]),
+                    (names, files[0], [copy, pin, unpin]),
+                    ([folder.lastPathComponent], folder, [copy]),
+                    ([names[0], folder.lastPathComponent], folder, [copy])
+                ] {
+                    try select(selection)
+                    try compareModes(plain: listMenu(clicked, control: control),
+                                     held: listMenu(clicked, option: true, control: control), wanted: wanted)
+                }
+                try compareModes(plain: treeMenu(control: control),
+                                 held: treeMenu(control: control, option: true), wanted: [copy])
             }
             try expect(board.changeCount == oldCount && pickerCalls == 0 && launches == 0, "opening with a modifier executes nothing")
+            try select(names)
             try dispatchContextItem(command(listMenu(files[0], option: true), copy, option: true))
             try checkPaths(orderedFiles)
         case .stale:
