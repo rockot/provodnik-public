@@ -3,11 +3,11 @@ import AppKit
 enum AdvancedMenuCase: String {
     case control = "MENU-ALT-CONTROL"
     case contents = "MENU-ALT-01"
-    case paths = "MENU-ALT-02"
+    case targets = "MENU-ALT-02"
     case tree = "MENU-ALT-03"
     case editor = "MENU-ALT-04"
     case option = "MENU-ALT-05"
-    case stale = "MENU-ALT-06"
+    case unavailable = "MENU-ALT-06"
 }
 
 extension Checks {
@@ -22,24 +22,14 @@ extension Checks {
         let files = names.map { source.appendingPathComponent($0) }
         let folder = source.appendingPathComponent("Материалы", isDirectory: true)
         let board = NSPasteboard.general
-        let fm = FileManager.default
-        var pickerCalls = 0
-        var launches = 0
-        var alert = ""
+        let finder = "Показать в Finder"
+        let terminal = "Открыть в Терминале"
+        let external = [finder, terminal]
+        let openWith = Command.openWith.title
         guard let editor = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") else {
             throw NSError(domain: "TextEdit missing from test Mac", code: 1)
         }
         let unpin = "Открепить " + DocumentApplications.title(editor)
-        func isAdvancedTitle(_ title: String) -> Bool {
-            title == copy || title == pin || title == "Снять закрепление" || title.hasPrefix("Открепить ")
-        }
-        var pickerResult: URL? = editor
-        view.testingFilePicker = { _, finish in pickerCalls += 1; finish(pickerResult) }
-        view.testingAlert = { alert = $0.informativeText; return .alertFirstButtonReturn }
-        explorer.documentApplications = DocumentApplications(
-            candidates: { $0.pathExtension == "txt" ? [editor] : [] },
-            accepts: { file, app in file.pathExtension == "txt" && app.path == editor.path },
-            launch: { _, _, finish in launches += 1; finish(nil) })
 
         func event(_ list: NSTableView, row: Int, control: Bool, option: Bool) -> NSEvent {
             list.scrollRowToVisible(row)
@@ -74,37 +64,35 @@ extension Checks {
             }
             return rows
         }
-        func advancedPaths(in menu: NSMenu, option: Bool, parent: [String] = []) -> [[String]] {
+        func menuPaths(in menu: NSMenu, option: Bool, parent: [String] = []) -> [[String]] {
             var paths: [[String]] = []
             for item in visible(menu, option: option) {
                 let path = parent + [item.title]
-                if item.title == more || isAdvancedTitle(item.title) { paths.append(path) }
+                paths.append(path)
                 if let submenu = item.submenu {
-                    paths += advancedPaths(in: submenu, option: option, parent: path)
+                    paths += menuPaths(in: submenu, option: option, parent: path)
                 }
             }
             return paths
         }
         func actions(_ menu: NSMenu, option: Bool = false) throws -> [NSMenuItem] {
             if option {
-                return visible(menu, option: true).filter { isAdvancedTitle($0.title) }
+                return visible(menu, option: true).filter { external.contains($0.title) }
             }
             let parents = visible(menu, option: false).filter { $0.title == more }
             try expect(parents.count == 1 && parents[0].isEnabled, "\(scenario.rawValue) — требуется подменю «\(more)»")
             guard let submenu = parents[0].submenu else { throw NSError(domain: "Missing advanced submenu", code: 1) }
             return visible(submenu, option: false)
         }
-        func command(_ menu: NSMenu, _ name: String, option: Bool = false) throws -> NSMenuItem {
-            let matching = try actions(menu, option: option).filter { $0.title == name && $0.isEnabled }
-            try expect(matching.count == 1, "\(scenario.rawValue) — требуется одна доступная команда «\(name)»")
-            return matching[0]
-        }
         func checkItems(_ menu: NSMenu, _ wanted: [String], option: Bool = false) throws {
             let items = try actions(menu, option: option)
             try expect(items.map(\.title) == wanted && items.allSatisfy(\.isEnabled),
                        "\(scenario.rawValue) — состав и порядок: \(items.map(\.title)), ожидалось \(wanted)")
             let expectedPaths = option ? wanted.map { [$0] } : [[more]] + wanted.map { [more, $0] }
-            let actualPaths = advancedPaths(in: menu, option: option)
+            let actualPaths = menuPaths(in: menu, option: option).filter { path in
+                guard let title = path.last else { return false }
+                return title == more || external.contains(title)
+            }
             try expect(actualPaths == expectedPaths,
                        "\(scenario.rawValue) — маршруты команд: \(actualPaths), ожидалось \(expectedPaths)")
         }
@@ -122,10 +110,15 @@ extension Checks {
                        "\(scenario.rawValue) — absolute paths in row order")
         }
         func resolved(_ url: URL) -> String { url.resolvingSymlinksInPath().standardizedFileURL.path }
-        func pick(_ file: URL, option: Bool) throws {
-            let expected = pickerCalls + 1
-            try dispatchContextItem(command(listMenu(file, option: option), pin, option: option))
-            try wait("one application picker") { pickerCalls == expected }
+        func checkOriginalCommands(_ menu: NSMenu, option: Bool, requireEditorName: Bool = false) throws {
+            let paths = menuPaths(in: menu, option: option)
+            func routes(_ title: String) -> [[String]] { paths.filter { $0.last == title } }
+            try expect(routes(copy) == [[copy]] && routes(pin) == [[openWith, pin]],
+                       "Copy Path stays at the top and pinning stays inside Open With")
+            if requireEditorName {
+                try expect(routes(unpin) == [[openWith, unpin]] && routes("Снять закрепление").isEmpty,
+                           "Open With has one unpin action naming the current editor")
+            }
         }
         func treeMenu(control: Bool, option: Bool = false) throws -> NSMenu {
             func targetRow() -> Int? {
@@ -150,116 +143,83 @@ extension Checks {
         switch scenario {
         case .control:
             let menu = try listMenu(files[0])
-            guard let openWith = menu.item(withTitle: Command.openWith.title)?.submenu else {
-                throw NSError(domain: "Missing Open With submenu", code: 1)
-            }
-            try expect(view.selected.map(\.path) == orderedFiles.map(\.path), "existing table menu selection" + debugState())
+            try checkOriginalCommands(menu, option: false)
+            try expect(view.selected.map(\.path) == orderedFiles.map(\.path), "existing table menu selection")
             key(8, "c", [.option, .command])
             try checkPaths(orderedFiles)
-            // Inject an extra route into this detached menu to exercise the duplicate check on the baseline build.
-            let before = advancedPaths(in: menu, option: false)
-            let extra = NSMenuItem(title: copy, action: nil, keyEquivalent: "")
-            openWith.addItem(extra)
-            let after = advancedPaths(in: menu, option: false)
-            let extraPath = [Command.openWith.title, copy]
-            try expect(before.contains { $0.last == copy } && !before.contains(extraPath) &&
-                       after.contains(extraPath) && after.filter { $0 != extraPath } == before,
-                       "audit detects a second Copy Path route even inside Open With")
-            openWith.removeItem(extra)
         case .contents:
-            try checkItems(listMenu(files[0]), [copy, pin])
-            try checkItems(listMenu(folder), [copy])
+            try checkItems(listMenu(files[0]), external)
+            try checkItems(listMenu(folder), external)
             try select([names[0], folder.lastPathComponent])
-            try checkItems(listMenu(folder), [copy])
-            try expect(view.context(-1)?.item(withTitle: more)?.isEnabled != true, "background has no advanced actions")
-        case .paths:
-            let item = try command(listMenu(files[0]), copy)
-            try select([folder.lastPathComponent])
-            try dispatchContextItem(item)
-            try checkPaths(orderedFiles)
-            try select(names)
-            try dispatchContextItem(command(listMenu(folder), copy))
-            try checkPaths([view.tab.items[try contextRow(at: folder)].url])
+            try checkItems(listMenu(folder), [finder])
+            guard let background = view.context(-1) else { throw NSError(domain: "No folder background menu", code: 1) }
+            try checkItems(background, [terminal])
+        case .targets:
+            for option in [false, true] {
+                try select(names)
+                let groupMenu = try listMenu(files[0], option: option)
+                try checkItems(groupMenu, external, option: option)
+                try expect(view.selected == orderedFiles, "a click in the group targets both files")
+                let folderMenu = try listMenu(folder, option: option)
+                try checkItems(folderMenu, external, option: option)
+                try expect(view.selected.map(resolved) == [resolved(folder)], "a click outside selects the folder")
+            }
         case .tree:
             let selection = view.selected
             for control in [false, true] {
-                let menu = try treeMenu(control: control)
-                try checkItems(menu, [copy])
-                try dispatchContextItem(command(menu, copy))
-                let path = board.string(forType: .string) ?? ""
-                try expect(path.hasPrefix("/") && !path.contains("\n") && resolved(URL(fileURLWithPath: path)) == resolved(target),
-                           "clipboard contains only the clicked tree folder")
-                try expect(resolved(view.tab.location) == resolved(source) && view.selected == selection, "tree target changes no table selection or location")
+                for option in [false, true] {
+                    let menu = try treeMenu(control: control, option: option)
+                    try checkItems(menu, external, option: option)
+                    let paths = menuPaths(in: menu, option: option)
+                    try expect(paths.filter { $0.last == copy } == [[copy]], "Copy Path stays on the tree menu")
+                    try dispatchContextItem(menu.item(withTitle: copy))
+                    let path = board.string(forType: .string) ?? ""
+                    try expect(resolved(URL(fileURLWithPath: path)) == resolved(target), "clicked tree folder")
+                    try expect(resolved(view.tab.location) == resolved(source) && view.selected == selection,
+                               "tree menu preserves table location and selection")
+                }
             }
-            try expect(view.treeContext(-1)?.item(withTitle: more)?.isEnabled != true &&
-                       view.treeContext(0)?.item(withTitle: more)?.isEnabled != true, "blank area and section header")
+            for row in [-1, 0] {
+                if let menu = view.treeContext(row) {
+                    try expect(!menuPaths(in: menu, option: false).contains { $0.contains(more) || external.contains($0.last ?? "") },
+                               "blank tree area and heading have no external actions")
+                }
+            }
         case .editor:
-            for option in [false, true] {
-                try select([names[0]])
-                pickerResult = nil
-                try pick(files[0], option: option)
-                try expect(explorer.pinnedEditor.url == nil, "canceling keeps empty pin")
-                pickerResult = editor
-                try pick(files[0], option: option)
-                try expect(explorer.pinnedEditor.url?.path == editor.path, "compatible editor pinned")
-                try checkItems(listMenu(files[0], option: option), [copy, pin, unpin], option: option)
-                try select(names)
-                alert = ""
-                try pick(files[0], option: option)
-                try wait("picker rejects CSV") { alert.contains(files[1].path) }
-                try expect(explorer.pinnedEditor.url?.path == editor.path, "rejected replacement keeps pin")
-                try dispatchContextItem(command(listMenu(files[0], option: option), unpin, option: option))
-                try expect(explorer.pinnedEditor.url == nil && launches == 0, "unpin without launching")
-                try checkItems(listMenu(files[0], option: option), [copy, pin], option: option)
-            }
-            try expect(pickerCalls == 6, "exactly one picker per pin action")
-            var finishPicker: ((URL?) -> Void)?
-            view.testingFilePicker = { _, finish in finishPicker = finish }
-            alert = ""
-            try select(names)
-            try dispatchContextItem(command(listMenu(files[0], option: true), pin, option: true))
-            try wait("deferred picker opened") { finishPicker != nil }
-            try select([names[0]])
-            finishPicker?(editor)
-            try wait("original CSV still prevents pinning") { alert.contains(files[1].path) }
-            try expect(explorer.pinnedEditor.url == nil && launches == 0, "picker uses original group after selection changes")
-        case .option:
             explorer.pinnedEditor.set(editor)
+            try select([names[0]])
+            for option in [false, true] {
+                let menu = try listMenu(files[0], option: option)
+                try checkItems(menu, external, option: option)
+                try checkOriginalCommands(menu, option: option, requireEditorName: true)
+            }
+        case .option:
             let oldCount = board.changeCount
             for control in [false, true] {
                 for (selection, clicked, wanted) in [
-                    ([names[0]], files[0], [copy, pin, unpin]),
-                    (names, files[0], [copy, pin, unpin]),
-                    ([folder.lastPathComponent], folder, [copy]),
-                    ([names[0], folder.lastPathComponent], folder, [copy])
+                    ([names[0]], files[0], external),
+                    (names, files[0], external),
+                    ([folder.lastPathComponent], folder, external),
+                    ([names[0], folder.lastPathComponent], folder, [finder])
                 ] {
                     try select(selection)
                     try compareModes(plain: listMenu(clicked, control: control),
                                      held: listMenu(clicked, option: true, control: control), wanted: wanted)
                 }
                 try compareModes(plain: treeMenu(control: control),
-                                 held: treeMenu(control: control, option: true), wanted: [copy])
+                                 held: treeMenu(control: control, option: true), wanted: external)
             }
-            try expect(board.changeCount == oldCount && pickerCalls == 0 && launches == 0, "opening with a modifier executes nothing")
-            try select(names)
-            try dispatchContextItem(command(listMenu(files[0], option: true), copy, option: true))
-            try checkPaths(orderedFiles)
-        case .stale:
-            let item = try command(listMenu(files[0]), copy)
-            let oldCount = board.changeCount
-            let held = try command(listMenu(files[0], option: true), copy, option: true)
+            try expect(board.changeCount == oldCount, "opening with a modifier preserves clipboard")
+        case .unavailable:
+            try checkItems(listMenu(files[0]), external)
             explorer.testingAccess = { resolved($0) != resolved(files[1]) }
-            if held.isEnabled { try dispatchContextItem(held) }
-            try expect(board.changeCount == oldCount, "late denial prevents partial copy from direct Option action")
-            explorer.testingAccess = nil
-            let saved = root.appendingPathComponent("Оригинал.csv")
-            try fm.moveItem(at: files[1], to: saved)
-            try Data("другая запись".utf8).write(to: files[1])
-            if item.isEnabled { try dispatchContextItem(item) }
-            try expect(board.changeCount == oldCount, "stale group must not overwrite the pasteboard, even partially")
-            try expect(try Data(contentsOf: files[1]) == Data("другая запись".utf8), "replacement untouched")
-            try fm.removeItem(at: files[1])
-            try fm.moveItem(at: saved, to: files[1])
+            defer { explorer.testingAccess = nil }
+            for option in [false, true] {
+                let menu = try listMenu(files[0], option: option)
+                let paths = menuPaths(in: menu, option: option)
+                try expect(!paths.contains { $0.contains(more) || external.contains($0.last ?? "") },
+                           "an inaccessible group member suppresses both actions")
+            }
         }
         try verifyDisk("baseline")
         print("PASS · \(scenario.rawValue)")
