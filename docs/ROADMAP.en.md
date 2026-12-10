@@ -4,6 +4,8 @@
 
 This list covers the work remaining after the verified 0.2.2 build. The first group is items 48, 1, 8 and 9, in that order. The second group adds sidebar locations as item 49. Item 2 remains in the backlog.
 
+On December 10, 2026, GitHub Releases listed 0.2.2 as the latest public release. The local 0.2.5 candidate ZIP matched the SHA-256 in its acceptance report. On revision `09f512d` the advanced-menu control passed again. All six target window cases stopped at the missing submenu. The two unpacked ZIP cases await implementation. [Public release](https://github.com/rockot/provodnik-public/releases/tag/v0.2.2) · [0.2.5 acceptance](iterations/0.2-08-results.md) · [Item 9](iterations/0.2-09.en.md)
+
 ## Next work and acceptance
 
 1. **File dragging (48).** The automated acceptance and signed ZIP checks passed for the 0.2.3 candidate. The window suite covers moves within the table, both directions between the table and tree, moves between tree branches, and drops onto tabs. It also checks Undo, modifiers, name conflicts and a second volume. The physical trackpad retake remains a follow-up. [Scenarios and results](iterations/0.2-06.en.md)
@@ -15,7 +17,7 @@ This list covers the work remaining after the verified 0.2.2 build. The first gr
 
 ## Context menu
 
-1. **Share** selected items through the macOS sharing menu.
+1. **Share** is implemented. The user confirmed sending files through Telegram Desktop. Retest the saved destination after restart and changes to system sharing extensions. [Share acceptance](iterations/0.2-07.md)
 2. **Show in Finder** for a file, folder, or search result. Select items together when they are in the same folder.
 3. Add and remove **Finder color tags**, including tags for a mixed selection.
 4. Apply existing **Finder text tags** and create new ones.
@@ -73,7 +75,7 @@ This list covers the work remaining after the verified 0.2.2 build. The first gr
 44. User-defined scripts.
 45. A command-line interface.
 46. Access to an iPhone.
-47. Developer ID signing and notarization for distribution.
+47. **Developer ID signing** was verified on the 0.2.5 candidate. Notarization is deferred. [Signing and ZIP checks](iterations/0.2-08-results.md)
 
 ## Dragging and sidebar locations
 
