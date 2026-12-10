@@ -30,6 +30,7 @@ xcrun --sdk macosx swiftc -g -swift-version 5 -target arm64-apple-macosx13.0 \
   -module-cache-path "$tmp/modules" "${sources[@]}" tests/native/WindowChecks.swift tests/native/IterationChecks.swift \
   tests/native/ContextChecks.swift tests/native/TabChecks.swift tests/native/DragRouteChecks.swift \
   tests/native/OpenWithChecks.swift tests/native/PinnedOpenWithChecks.swift tests/native/AdvancedMenuChecks.swift \
+  tests/native/AdvancedFileChecks.swift tests/native/AdvancedWorkspaceProbe.swift \
   tests/native/ZipChecks.swift tests/native/ZipCreationChecks.swift tests/native/LayoutChecks.swift \
   tests/native/PropertiesChecks.swift tests/native/ExtractionChecks.swift \
   -I "$tmp/zip" -L "$tmp/zip" -lZIPFoundation -o "$tmp/windows"
@@ -92,8 +93,11 @@ check_advanced_menu() {
     local stand scenario result=0
     stand=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
     "$tmp/windows" "$stand" MENU-ALT-CONTROL || return 1
-    for scenario in MENU-ALT-01 MENU-ALT-02 MENU-ALT-03 MENU-ALT-04 MENU-ALT-05 MENU-ALT-06; do
+    for scenario in MENU-ALT-01 MENU-ALT-02 MENU-ALT-03 MENU-ALT-04 MENU-ALT-05 MENU-ALT-06 \
+                    RENAME-01 RENAME-02 RENAME-03 RENAME-04 RENAME-05 \
+                    COMPARE-01 COMPARE-02 COMPARE-03 COMPARE-04; do
         stand=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+        echo "$scenario"
         "$tmp/windows" "$stand" "$scenario" || result=1
     done
     return "$result"

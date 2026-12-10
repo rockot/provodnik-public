@@ -28,6 +28,9 @@ struct WindowChecks {
                         guard let scenario = AdvancedMenuCase(rawValue: id) else { throw CheckFailure(reason: "Unknown case " + id) }
                         try checks.checkAdvancedMenu(scenario)
                     }
+                    else if let id = args.last, let scenario = AdvancedFileCase(rawValue: id) {
+                        try checks.checkAdvancedFiles(scenario, fault: fault)
+                    }
                     else if let id = args.last, let scenario = PinnedOpenWithCase(rawValue: id) { try checks.checkPinnedOpenWith(scenario) }
                     else if args.contains("--resume") { try checks.resume() }
                     else if args.contains("--iteration") { try checks.runIteration() }

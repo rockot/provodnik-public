@@ -24,7 +24,11 @@ extension Checks {
         let board = NSPasteboard.general
         let finder = "Показать в Finder"
         let terminal = "Открыть в Терминале"
+        let rename = "Переименовать по шаблону…"
+        let compare = "Сравнить содержимое файлов"
         let external = [finder, terminal]
+        let allActions = external + [rename, compare]
+        let probe = AdvancedWorkspaceProbe()
         let openWith = Command.openWith.title
         guard let editor = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") else {
             throw NSError(domain: "TextEdit missing from test Mac", code: 1)
@@ -77,7 +81,7 @@ extension Checks {
         }
         func actions(_ menu: NSMenu, option: Bool = false) throws -> [NSMenuItem] {
             if option {
-                return visible(menu, option: true).filter { external.contains($0.title) }
+                return visible(menu, option: true).filter { allActions.contains($0.title) }
             }
             let parents = visible(menu, option: false).filter { $0.title == more }
             try expect(parents.count == 1 && parents[0].isEnabled, "\(scenario.rawValue) — требуется подменю «\(more)»")
@@ -91,7 +95,7 @@ extension Checks {
             let expectedPaths = option ? wanted.map { [$0] } : [[more]] + wanted.map { [more, $0] }
             let actualPaths = menuPaths(in: menu, option: option).filter { path in
                 guard let title = path.last else { return false }
-                return title == more || external.contains(title)
+                return title == more || allActions.contains(title)
             }
             try expect(actualPaths == expectedPaths,
                        "\(scenario.rawValue) — маршруты команд: \(actualPaths), ожидалось \(expectedPaths)")
@@ -104,6 +108,26 @@ extension Checks {
             let during = visible(held, option: true).map(\.title)
             try expect(Set(before).count == before.count && during == expected,
                        "\(scenario.rawValue) — строки при ⌥: \(during), ожидалось \(expected)")
+        }
+        func action(_ menu: NSMenu, _ title: String, option: Bool = false) throws -> NSMenuItem {
+            guard let item = try actions(menu, option: option).first(where: { $0.title == title && $0.isEnabled }) else {
+                throw NSError(domain: "Missing enabled action: " + title, code: 1)
+            }
+            return item
+        }
+        func request(_ command: String, item: NSMenuItem, urls: [URL]) throws {
+            probe.reveals = []
+            probe.launches = []
+            try dispatchContextItem(item)
+            try wait("external request " + command) { !probe.reveals.isEmpty || !probe.launches.isEmpty }
+            if command == finder {
+                try expect(probe.reveals.map { $0.map(resolved) } == [urls.map(resolved)] && probe.launches.isEmpty,
+                           "Finder must select exactly the original URLs together")
+            } else {
+                try expect(probe.launches.count == 1 && probe.launches[0].files.map(resolved) == urls.map(resolved)
+                           && Bundle(url: probe.launches[0].app)?.bundleIdentifier == "com.apple.Terminal"
+                           && probe.reveals.isEmpty, "Terminal must receive exactly one working directory")
+            }
         }
         func checkPaths(_ urls: [URL]) throws {
             try expect(board.string(forType: .string) == urls.map(\.path).joined(separator: "\n"),
@@ -147,22 +171,43 @@ extension Checks {
             try expect(view.selected.map(\.path) == orderedFiles.map(\.path), "existing table menu selection")
             key(8, "c", [.option, .command])
             try checkPaths(orderedFiles)
+            try probe.observing {
+                NSWorkspace.shared.activateFileViewerSelecting(orderedFiles)
+                NSWorkspace.shared.open([source], withApplicationAt: editor,
+                                        configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+            }
+            try expect(probe.reveals == [orderedFiles] && probe.launches.count == 1
+                       && probe.launches[0].files == [source], "workspace probe records both calls")
         case .contents:
-            try checkItems(listMenu(files[0]), external)
+            try checkItems(listMenu(files[0]), allActions)
             try checkItems(listMenu(folder), external)
             try select([names[0], folder.lastPathComponent])
-            try checkItems(listMenu(folder), [finder])
+            try checkItems(listMenu(folder), [finder, rename])
+            try select(names + ["Заметки.txt"])
+            try checkItems(listMenu(files[0]), external + [rename])
+            let link = source.appendingPathComponent("К материалам")
+            try select([names[0], link.lastPathComponent])
+            let linkPaths = menuPaths(in: try listMenu(files[0]), option: false)
+            try expect(!linkPaths.contains { $0.last == compare || $0.last == rename }, "exclude symbolic links")
             guard let background = view.context(-1) else { throw NSError(domain: "No folder background menu", code: 1) }
             try checkItems(background, [terminal])
+            try probe.observing { try request(terminal, item: action(background, terminal), urls: [source]) }
         case .targets:
-            for option in [false, true] {
-                try select(names)
-                let groupMenu = try listMenu(files[0], option: option)
-                try checkItems(groupMenu, external, option: option)
-                try expect(view.selected == orderedFiles, "a click in the group targets both files")
-                let folderMenu = try listMenu(folder, option: option)
-                try checkItems(folderMenu, external, option: option)
-                try expect(view.selected.map(resolved) == [resolved(folder)], "a click outside selects the folder")
+            try probe.observing {
+                for option in [false, true] {
+                    try select(names)
+                    let groupMenu = try listMenu(files[0], option: option)
+                    try checkItems(groupMenu, allActions, option: option)
+                    let reveal = try action(groupMenu, finder, option: option)
+                    let launch = try action(groupMenu, terminal, option: option)
+                    let folderMenu = try listMenu(folder, option: option)
+                    try checkItems(folderMenu, external, option: option)
+                    try expect(view.selected.map(resolved) == [resolved(folder)], "click outside selects the folder")
+                    try request(finder, item: reveal, urls: orderedFiles)
+                    try request(terminal, item: launch, urls: [source])
+                    try request(finder, item: action(folderMenu, finder, option: option), urls: [folder])
+                    try request(terminal, item: action(folderMenu, terminal, option: option), urls: [folder])
+                }
             }
         case .tree:
             let selection = view.selected
@@ -170,6 +215,10 @@ extension Checks {
                 for option in [false, true] {
                     let menu = try treeMenu(control: control, option: option)
                     try checkItems(menu, external, option: option)
+                    try probe.observing {
+                        try request(finder, item: action(menu, finder, option: option), urls: [target])
+                        try request(terminal, item: action(menu, terminal, option: option), urls: [target])
+                    }
                     let paths = menuPaths(in: menu, option: option)
                     try expect(paths.filter { $0.last == copy } == [[copy]], "Copy Path stays on the tree menu")
                     try dispatchContextItem(menu.item(withTitle: copy))
@@ -181,7 +230,7 @@ extension Checks {
             }
             for row in [-1, 0] {
                 if let menu = view.treeContext(row) {
-                    try expect(!menuPaths(in: menu, option: false).contains { $0.contains(more) || external.contains($0.last ?? "") },
+                    try expect(!menuPaths(in: menu, option: false).contains { $0.contains(more) || allActions.contains($0.last ?? "") },
                                "blank tree area and heading have no external actions")
                 }
             }
@@ -194,13 +243,24 @@ extension Checks {
                 try checkOriginalCommands(menu, option: option, requireEditorName: true)
             }
         case .option:
+            try probe.observing {
+                try checkModeMatrix()
+            }
+            try expect(probe.reveals.isEmpty && probe.launches.isEmpty, "opening menus never launches external apps")
+        case .unavailable:
+            try checkLateChanges()
+        }
+        try verifyDisk("baseline")
+        print("PASS · \(scenario.rawValue)")
+
+        func checkModeMatrix() throws {
             let oldCount = board.changeCount
             for control in [false, true] {
                 for (selection, clicked, wanted) in [
                     ([names[0]], files[0], external),
-                    (names, files[0], external),
+                    (names, files[0], allActions),
                     ([folder.lastPathComponent], folder, external),
-                    ([names[0], folder.lastPathComponent], folder, [finder])
+                    ([names[0], folder.lastPathComponent], folder, [finder, rename])
                 ] {
                     try select(selection)
                     try compareModes(plain: listMenu(clicked, control: control),
@@ -210,18 +270,52 @@ extension Checks {
                                  held: treeMenu(control: control, option: true), wanted: external)
             }
             try expect(board.changeCount == oldCount, "opening with a modifier preserves clipboard")
-        case .unavailable:
-            try checkItems(listMenu(files[0]), external)
-            explorer.testingAccess = { resolved($0) != resolved(files[1]) }
-            defer { explorer.testingAccess = nil }
-            for option in [false, true] {
-                let menu = try listMenu(files[0], option: option)
-                let paths = menuPaths(in: menu, option: option)
-                try expect(!paths.contains { $0.contains(more) || external.contains($0.last ?? "") },
-                           "an inaccessible group member suppresses both actions")
+        }
+
+        func checkLateChanges() throws {
+            let menu = try listMenu(files[0])
+            try checkItems(menu, allActions)
+            let direct = try listMenu(files[0], option: true)
+            let frozen = try [action(menu, finder), action(direct, terminal, option: true)]
+            view.testingAlert = { _ in .alertFirstButtonReturn }
+            defer { explorer.testingAccess = nil; view.testingAlert = nil }
+            try probe.observing {
+                func expectRejected() throws {
+                    for item in frozen where item.isEnabled { try dispatchContextItem(item) }
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+                    try expect(probe.reveals.isEmpty && probe.launches.isEmpty, "stale group reached the workspace")
+                }
+                explorer.testingAccess = { resolved($0) != resolved(files[1]) }
+                for option in [false, true] {
+                    let paths = menuPaths(in: try listMenu(files[0], option: option), option: option)
+                    try expect(!paths.contains { $0.contains(more) || allActions.contains($0.last ?? "") },
+                               "inaccessible group member suppresses advanced actions")
+                }
+                try expectRejected()
+                explorer.testingAccess = nil
+                let saved = root.appendingPathComponent("Исходная смета")
+                try FileManager.default.moveItem(at: files[1], to: saved)
+                try Data("замена".utf8).write(to: files[1])
+                try expectRejected()
+                try expect(try Data(contentsOf: files[1]) == Data("замена".utf8), "replacement bytes")
+                try FileManager.default.removeItem(at: files[1])
+                try FileManager.default.moveItem(at: saved, to: files[1])
+
+                view.navigate(root)
+                try waitForFiles("search root")
+                view.search.stringValue = names[0]
+                view.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: view.search))
+                try wait("two same-named results") { view.tab.loaded && view.tab.items.count == 2 && view.tab.query == names[0] }
+                view.table.selectAll(nil)
+                let searchMenu = try listMenu(files[0])
+                try checkItems(searchMenu, [finder, rename, compare])
+                try dispatchContextItem(action(searchMenu, finder))
+                try wait("Finder requests for both parents") { probe.reveals.count == 2 }
+                let expected = [files[0], target.appendingPathComponent(names[0])].map(resolved).sorted()
+                try expect(probe.reveals.allSatisfy { $0.count == 1 }
+                           && probe.reveals.flatMap { $0.map(resolved) }.sorted() == expected && probe.launches.isEmpty,
+                           "Finder must select both real results in their own parents")
             }
         }
-        try verifyDisk("baseline")
-        print("PASS · \(scenario.rawValue)")
     }
 }
