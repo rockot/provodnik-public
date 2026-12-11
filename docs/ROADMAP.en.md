@@ -4,7 +4,9 @@
 
 This list covers the work remaining after the verified 0.2.2 build. The first group is items 48, 1, 8 and 9, in that order. The second group adds sidebar locations as item 49. Iteration 0.2-09 combines item 9 with items 2, 6, 28 and 50.
 
-On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 acceptance scenarios for items 2, 6, 9, 28 and 50, all three regression suites and the ZIP smoke test. The user verified two Option press-and-release cycles in the open menus for a pair of files and a sidebar folder. The next item is sidebar locations (49). The last public release recorded on December 10 was 0.2.2. [Acceptance results](iterations/0.2-09-results.md) · [Public release](https://github.com/rockot/provodnik-public/releases/tag/v0.2.2)
+On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 acceptance scenarios for items 2, 6, 9, 28 and 50, all three regression suites and the ZIP smoke test. The user verified two Option press-and-release cycles in the open menus for a pair of files and a sidebar folder. The last public release recorded on December 10 was 0.2.2. [Acceptance results](iterations/0.2-09-results.md) · [Public release](https://github.com/rockot/provodnik-public/releases/tag/v0.2.2)
+
+The next proposed item is **51, macOS Services for showing a file or opening a folder in Provodnik**. [Iteration plan](iterations/0.2-11.md)
 
 ## Next work and acceptance
 
@@ -87,3 +89,7 @@ Item 49 passed all 12 cases, its independent control, three regression suites an
 ## File comparison
 
 50. Compare the contents of two regular files byte for byte. Verified in 0.2.6. [Acceptance results](iterations/0.2-09-results.md)
+
+## macOS Services
+
+51. **Show in Provodnik / Open in Provodnik.** Planned for iteration 0.2-11, pending plan approval. Bundle both Services with the app. For a local file, open its parent and select the exact file. For a folder, show its contents in the active tab. Verify the signed ZIP on another Mac, including service discovery and both actions. Record how Finder, TextEdit and the Codex local-file menu expose the Services. [Full plan and twelve acceptance scenarios](iterations/0.2-11.md)
