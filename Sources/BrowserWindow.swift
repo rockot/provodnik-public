@@ -1542,7 +1542,9 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
 }
 
 extension BrowserWindow {
-    @objc func chooseAccess() {
+    @objc func chooseAccess() { presentAccessPanel(startingAt: nil) }
+
+    private func presentAccessPanel(startingAt requested: URL?) {
         guard let window, window.attachedSheet == nil else { return }
         let panel = NSOpenPanel()
         panel.message = "Выберите папку или диск для работы в «Проводнике»."
@@ -1550,7 +1552,7 @@ extension BrowserWindow {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
-        panel.directoryURL = explorer.access.locations.first ?? FileManager.default.homeDirectoryForCurrentUser
+        panel.directoryURL = requested ?? explorer.access.locations.first ?? SidebarPlaces.home
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self else { return }
             guard response == .OK else {
@@ -1559,8 +1561,8 @@ extension BrowserWindow {
             }
             do {
                 for url in panel.urls { try self.explorer.access.add(url) }
-                self.rebuildTree()
-                if let url = panel.urls.first {
+                self.explorer.windows.forEach { $0.rebuildTree() }
+                if let url = requested.flatMap({ self.explorer.permits($0) ? $0 : nil }) ?? panel.urls.first {
                     self.tab.loaded = false
                     self.navigate(url)
                     self.folderButton.isHidden = true
@@ -1571,20 +1573,9 @@ extension BrowserWindow {
     }
 
     func rebuildTree() {
-        let favorites = explorer.favorites.map {
-            TreeNode(title: $0.lastPathComponent, key: "pin:" + $0.path, url: $0, kind: .favorite)
-        }
-        let available = explorer.testRoot.map { [$0] } ?? explorer.access.locations
-        let volumes = available.map { url -> TreeNode in
-            let title = (try? url.resourceValues(forKeys: [.localizedNameKey]).localizedName) ?? url.lastPathComponent
-            return TreeNode(title: title.isEmpty ? url.path : title, key: url.path, url: url, kind: .root)
-        }
-        let missing = explorer.access.missing.map {
-            TreeNode(title: $0 + " · недоступна", key: "missing:" + $0, url: URL(fileURLWithPath: $0),
-                     kind: .missing, children: [])
-        }
-        roots = [TreeNode(title: "Быстрый доступ", key: "favorites", kind: .group, children: favorites),
-                 TreeNode(title: "Этот компьютер", key: "computer", kind: .group, children: volumes + missing)]
+        roots = SidebarPlaces.roots(favorites: explorer.favorites,
+                                   grants: explorer.testRoot.map { [$0] } ?? explorer.access.locations,
+                                   missing: explorer.access.missing, volumes: explorer.mountedVolumes())
         tree.reloadData()
         followTree()
     }
@@ -1597,7 +1588,7 @@ extension BrowserWindow {
             if node.group || tab.expanded.contains(node.key) {
                 tree.expandItem(node)
             }
-            if let url = node.url {
+            if let url = node.url, explorer.permits(url) {
                 if url.path == tab.location.path {
                     let row = tree.row(forItem: node)
                     if row >= 0, !keepFocusedSelection {
@@ -1665,8 +1656,8 @@ extension BrowserWindow {
         let label = NSTextField(labelWithString: node.title)
         label.lineBreakMode = .byTruncatingMiddle
         if node.group { label.font = .systemFont(ofSize: 12, weight: .semibold) }
-        if node.group { return label }
-        let icon = NSImageView(image: NSImage(systemSymbolName: "folder", accessibilityDescription: nil) ?? NSImage())
+        if node.group || node.kind == .message { return label }
+        let icon = NSImageView(image: NSImage(systemSymbolName: node.symbol, accessibilityDescription: node.title) ?? NSWorkspace.shared.icon(for: .folder))
         icon.contentTintColor = .controlAccentColor
         icon.widthAnchor.constraint(equalToConstant: 15).isActive = true
         return row([icon, label, stretch()])
@@ -1685,8 +1676,18 @@ extension BrowserWindow {
 
     private func openTreeNode(_ node: TreeNode) {
         guard !restoringTree else { return }
-        if node.kind == .missing { chooseAccess() }
+        if node.kind == .network || node.kind == .computer {
+            if tree.isItemExpanded(node) { tree.collapseItem(node) } else { tree.expandItem(node) }
+        } else if node.kind == .trash {
+            let workspace = NSWorkspace.shared
+            guard let finder = workspace.urlForApplication(withBundleIdentifier: "com.apple.finder") else { return }
+            let trash = SidebarPlaces.home.appendingPathComponent(".Trash", isDirectory: true)
+            workspace.open([trash], withApplicationAt: finder, configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, error in
+                if let error { DispatchQueue.main.async { self?.showError(error) } }
+            }
+        } else if node.kind == .missing { chooseAccess() }
         else if let url = node.url {
+            if !explorer.permits(url) { presentAccessPanel(startingAt: url); return }
             navigate(url)
             window?.makeFirstResponder(tree)
         }
@@ -2208,7 +2209,7 @@ extension BrowserWindow {
             window?.makeFirstResponder(search)
             (search.currentEditor() as? NSTextView)?.allowsUndo = true
             search.currentEditor()?.selectAll(nil)
-        case .refresh: refreshTabs()
+        case .refresh: rebuildTree(); refreshTabs()
         case .hidden:
             explorer.hidden.toggle()
             explorer.defaults.set(explorer.hidden, forKey: "hidden")
