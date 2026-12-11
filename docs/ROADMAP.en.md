@@ -4,11 +4,9 @@
 
 This list covers the work remaining after the verified 0.2.2 build. The first group is items 48, 1, 8 and 9, in that order. The second group adds sidebar locations as item 49. Iteration 0.2-09 combines item 9 with items 2, 6, 28 and 50.
 
-On December 10, 2026, GitHub Releases listed 0.2.2 as the latest public release. The local 0.2.5 candidate ZIP matched the SHA-256 in its acceptance report. On the 0.2.5 app sources the expanded four-command suite passed its baseline control. All 15 target cases stopped at the absent menu or commands. The four unpacked ZIP cases await a candidate. [Public release](https://github.com/rockot/provodnik-public/releases/tag/v0.2.2) · [0.2.5 acceptance](iterations/0.2-08-results.md) · [Item 9](iterations/0.2-09.en.md)
+On December 11, 2026, the 0.2.6 candidate implements items 2, 6, 9, 28 and 50. All 15 native acceptance scenarios and the file-engine regression with a second volume passed. The full regression and four unpacked ZIP scenarios are in progress. The last public release recorded on December 10 was 0.2.2. [Acceptance results](iterations/0.2-09-results.md) · [Public release](https://github.com/rockot/provodnik-public/releases/tag/v0.2.2)
 
 ## Next work and acceptance
-
-For a new session, open the public working copy on `codex/advanced-context-menu`. Commit `c1b43c7` contains the specification and baseline tests. Start from the working copy root. [Acceptance in English](iterations/0.2-09.en.md) · [Ready-to-run goal](iterations/0.2-09.md#текст-для-запуска)
 
 1. **File dragging (48).** The automated acceptance and signed ZIP checks passed for the 0.2.3 candidate. The window suite covers moves within the table, both directions between the table and tree, moves between tree branches, and drops onto tabs. It also checks Undo, modifiers, name conflicts and a second volume. The physical trackpad retake remains a follow-up. [Scenarios and results](iterations/0.2-06.en.md)
 2. **Share (1).** Implemented in the local 0.2.4 candidate. Opening the macOS share picker and pinning the installed Telegram Desktop were verified from the unpacked build. On macOS, Provodnik delivers file URLs through Launch Services. A local receiver verified exact filenames and contents from the sandboxed sender. The user confirmed that sharing via Telegram works on December 4, 2026. A separate restart with the pin and changes to system extension availability remain follow-ups. [Acceptance scenarios](iterations/0.2-07.md)
@@ -86,4 +84,4 @@ For a new session, open the public working copy on `codex/advanced-context-menu`
 
 ## File comparison
 
-50. Compare the contents of two regular files byte for byte. Planned for 0.2-09. [Acceptance](iterations/0.2-09.en.md)
+50. Compare the contents of two regular files byte for byte. Implemented in 0.2.6. [Acceptance](iterations/0.2-09.en.md)
