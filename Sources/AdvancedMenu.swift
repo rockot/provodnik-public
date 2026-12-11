@@ -5,6 +5,7 @@ final class AdvancedMenu: NSMenu, NSMenuDelegate {
     private var entry: NSMenuItem?
     private var direct: [NSMenuItem] = []
     private var modifierTimer: Timer?
+    private var modifierMonitor: Any?
 
     func install(_ actions: [NSMenuItem]) {
         guard !actions.isEmpty else { return }
@@ -24,16 +25,22 @@ final class AdvancedMenu: NSMenu, NSMenuDelegate {
     }
 
     func setOption(_ held: Bool) {
+        guard entry?.isHidden != held || direct.contains(where: { $0.isHidden == held }) else { return }
         entry?.isHidden = held
         for item in direct { item.isHidden = !held }
     }
 
     func menuWillOpen(_ menu: NSMenu) {
         modifierTimer?.invalidate()
+        var lastGlobal = NSEvent.modifierFlags.contains(.option)
+        modifierMonitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown, .keyUp]) { [weak self] event in
+            self?.setOption(event.modifierFlags.contains(.option))
+            return event
+        }
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             guard let self else { return }
             let option = NSEvent.modifierFlags.contains(.option)
-            if self.entry?.isHidden != option { self.setOption(option) }
+            if lastGlobal != option { lastGlobal = option; self.setOption(option) }
         }
         modifierTimer = timer
         RunLoop.main.add(timer, forMode: .common)
@@ -43,6 +50,8 @@ final class AdvancedMenu: NSMenu, NSMenuDelegate {
     func menuDidClose(_ menu: NSMenu) {
         modifierTimer?.invalidate()
         modifierTimer = nil
+        if let modifierMonitor { NSEvent.removeMonitor(modifierMonitor) }
+        modifierMonitor = nil
     }
 }
 
@@ -102,9 +111,10 @@ extension BrowserWindow {
     }
 
     private func compareContents(_ targets: [DeletionTarget]) {
+        let afterFirstBlock = testingComparisonBlock
         let paths = targets.map { $0.url.path }.joined(separator: "\n")
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Result { try FileComparison.equal(targets[0], targets[1]) }
+            let result = Result { try FileComparison.equal(targets[0], targets[1], afterFirstBlock: afterFirstBlock) }
             DispatchQueue.main.async {
                 guard let self, self.window?.isVisible == true else { return }
                 do {
