@@ -15,7 +15,7 @@ On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 accep
 
 **Second group (49).** Add Downloads, Documents and Desktop alongside user pins. Locations include Home, the current Mac, its startup disk, mounted volumes and available iCloud Drive and Google Drive folders. Network lists mounted network volumes. Trash opens the system Trash and uses the existing confirmation and Undo on drop. Verify the paths for local Desktop and Documents folders and a single connected Google Drive account. Check folder expansion, a test-file drop onto a valid folder, an absent provider, a newly mounted volume, an empty Network list, and confirming or cancelling a drop onto Trash. Full provider status and server connections remain in items 35–37. [Finder sidebar](https://support.apple.com/guide/mac-help/organize-your-files-in-the-finder-mchle9f0a1b2/mac) · [Drive for desktop](https://support.google.com/drive/answer/12178485)
 
-Item 49 includes role-specific sidebar icons and the system Trash directly under Places. The previous signed build passed the Finder-window scenario. The updated acceptance requires the actual Trash in the current tab, folder navigation and one Undo verified from the signed ZIP. All three source regression suites passed on `7918e03`. [Acceptance and regression](iterations/0.2-10.en.md) · [Results](iterations/0.2-10-results.md)
+Item 49 passed all 12 cases, its independent control, three regression suites and the signed ZIP smoke test in 0.2.7 (`7918e03`). Trash displays its files and folders in the current tab. One Undo restored both files and removed their rows. [Acceptance and regression](iterations/0.2-10.en.md) · [Results](iterations/0.2-10-results.md)
 
 ## Context menu
 
@@ -82,7 +82,7 @@ Item 49 includes role-specific sidebar icons and the system Trash directly under
 ## Dragging and sidebar locations
 
 48. Implemented dragging between the file table, folder tree and tabs. Accepted for the 0.2.3 candidate using the AppKit and file-operation suites, a verified signed ZIP and green GitHub Actions. Physical trackpad acceptance across the routes and second volume is deferred. [Iteration results](iterations/0.2-06-results.md)
-49. **Sidebar locations.** Implemented in 0.2.7 with special-folder icons and Trash directly under Places. [Scope and status](iterations/0.2-10-results.md)
+49. **Sidebar locations.** Verified in signed candidate 0.2.7 with special-folder icons and Trash directly under Places. [Scope and status](iterations/0.2-10-results.md)
 
 ## File comparison
 
