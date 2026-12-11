@@ -4,7 +4,7 @@
 
 This list covers the work remaining after the verified 0.2.2 build. The first group is items 48, 1, 8 and 9, in that order. The second group adds sidebar locations as item 49. Iteration 0.2-09 combines item 9 with items 2, 6, 28 and 50.
 
-On December 11, 2026, the 0.2.6 candidate implements items 2, 6, 9, 28 and 50. All 15 native acceptance scenarios and the file-engine regression with a second volume passed. The full regression and four unpacked ZIP scenarios are in progress. The last public release recorded on December 10 was 0.2.2. [Acceptance results](iterations/0.2-09-results.md) · [Public release](https://github.com/rockot/provodnik-public/releases/tag/v0.2.2)
+On December 11, 2026, the 0.2.6 candidate implements items 2, 6, 9, 28 and 50. 18 of 19 scenarios, the three regression suites and signed ZIP smoke passed. MENU-ALT-07 still needs two press/release cycles of the standalone Option key inside the open file and tree menus. The last public release recorded on December 10 was 0.2.2. [Acceptance results](iterations/0.2-09-results.md) · [Public release](https://github.com/rockot/provodnik-public/releases/tag/v0.2.2)
 
 ## Next work and acceptance
 
