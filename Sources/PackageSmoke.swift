@@ -119,6 +119,12 @@ final class PackageSmoke {
         guard let view = explorer.windows.first, let window = view.window else { throw Failure("No AppKit window") }
         view.navigate(project)
         try wait("fixture file") { view.tab.items.contains { $0.name == control.lastPathComponent } }
+        let visibleKeys = (0..<view.tree.numberOfRows).compactMap { (view.tree.item(atRow: $0) as? TreeNode)?.key }
+        guard visibleKeys.contains("trash"), visibleKeys.contains("computer"),
+              !visibleKeys.contains("icloud"), !visibleKeys.contains(where: { $0.hasPrefix("google:") }) else {
+            throw Failure("Unexpected Places rows in the profile without cloud providers")
+        }
+        print("PASS · packaged Places without cloud providers")
         sendKey("t", code: 17, modifiers: .command, in: window, app: app)
         guard view.tabs.count == 2, view.active == 1, view.tab.location.path == project.path else {
             throw Failure("⌘T did not open the second tab")
@@ -212,7 +218,10 @@ final class PackageSmoke {
         view.perform(.configureShare)
         try wait("settings sheet for sharing") { window.attachedSheet != nil }
         guard let settings = window.attachedSheet else { throw Failure("Sharing settings have no native sheet") }
-        sendKey("\r", code: 36, in: settings, app: app)
+        try wait("Add Application button ready") { settings.defaultButtonCell?.controlView is NSButton }
+        guard let add = settings.defaultButtonCell?.controlView as? NSButton,
+              add.title == "Добавить приложение…" else { throw Failure("Wrong default sharing action") }
+        add.performClick(nil)
         try wait("file picker opened after confirming the sharing settings") {
             pickerOpened && window.attachedSheet == nil
         }
