@@ -27,6 +27,8 @@ Scripts/smoke-package.sh "$zip" "$sums"
 - The package verifier checks the SHA-256 digest, signature, app icon, arm64 architecture, and minimum macOS version. The smoke test runs the app from a temporary extraction with isolated settings.
 - To repeat PIN-09 and PIN-10, launch the unpacked executable with `--package-pinned-open <UUID>`. Reuse the same UUID across three launches. It creates six distinct TXT files and isolates test preferences. Use the normal menus, editor and application picker. [Acceptance steps](iterations/0.2-08.en.md)
 
+For 0.2-09, launch the unpacked executable with `--package-pinned-open <fresh UUID> --advanced-fixture`. The app creates its test data inside the sandbox, checks the rename and comparison sheets, and prints their disk and UI results to stdout. After `READY`, use the open window for MENU-ALT-07 and MENU-ALT-08. The two TXT files are in a directory containing a space and an apostrophe. [Acceptance steps](iterations/0.2-09.md)
+
 ## Build outputs
 
 `Scripts/build.sh` and `Scripts/package.sh` read `VERSION`. The output directory is `build/release-X.Y.Z/` and contains `Проводник.app`, `Provodnik-X.Y.Z-macOS-arm64.zip`, and `SHA256SUMS`. Pass the same explicit output directory to both commands to build in a separate location. To override the version, set `PROVODNIK_VERSION` for both commands.

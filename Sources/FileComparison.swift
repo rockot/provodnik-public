@@ -43,7 +43,7 @@ enum FileComparison {
         }
     }
 
-    static func equal(_ first: DeletionTarget, _ second: DeletionTarget) throws -> Bool {
+    static func equal(_ first: DeletionTarget, _ second: DeletionTarget, afterFirstBlock: (() throws -> Void)? = nil) throws -> Bool {
         let left = try Input(first)
         let right = try Input(second)
         var equal = left.initial.st_size == right.initial.st_size
@@ -51,6 +51,7 @@ enum FileComparison {
         while equal && remaining > 0 {
             let length = min(Int(remaining), 1024 * 1024)
             equal = try autoreleasepool { try left.read(length) == right.read(length) }
+            if remaining == left.initial.st_size { try afterFirstBlock?() }
             remaining -= off_t(length)
         }
         try left.check()

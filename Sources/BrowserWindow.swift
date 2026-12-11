@@ -295,6 +295,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     private weak var dragNoticeSurface: NSView?
     private var dragNotice: (previous: String, displayed: String)?
     var testingFilePicker: ((NSOpenPanel, @escaping (URL?) -> Void) -> Void)?
+    var testingComparisonBlock: (() throws -> Void)?
     var testingPropertiesRead: ((URL) throws -> Void)?
     private(set) var propertiesPanel: FilePropertiesPanel?
     private weak var deleteCancelButton: NSButton?

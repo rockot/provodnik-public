@@ -23,7 +23,7 @@ final class PackageSmoke {
         return try ExplorerApplication(defaults: defaults, storage: root.appendingPathComponent(".journal"), testRoot: root)
     }
 
-    private let root: URL
+    let root: URL
     private let defaultsName = "dev.rockot.provodnik.package-check." + UUID().uuidString
     private let files = FileManager.default
     private let payload = Data("Контрольный файл проверки ZIP\n".utf8)
@@ -31,10 +31,12 @@ final class PackageSmoke {
     private var inbound: URL { root.appendingPathComponent("Входящие", isDirectory: true) }
     private var control: URL { project.appendingPathComponent("Контроль.txt") }
 
-    private struct Failure: LocalizedError {
+    struct Failure: LocalizedError {
         let errorDescription: String?
         init(_ message: String) { errorDescription = message }
     }
+
+    init(advancedRoot: URL) { root = advancedRoot }
 
     init() throws {
         root = FileManager.default.temporaryDirectory
@@ -523,7 +525,7 @@ final class PackageSmoke {
         else { throw Failure("Packaged Undo didn't remove only the created ZIP") }
     }
 
-    private func wait(_ label: String, until condition: () -> Bool) throws {
+    func wait(_ label: String, until condition: () -> Bool) throws {
         let deadline = Date().addingTimeInterval(8)
         while !condition() {
             guard Date() < deadline else { throw Failure("Timed out: " + label) }
@@ -531,7 +533,7 @@ final class PackageSmoke {
         }
     }
 
-    private func sendKey(_ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [],
+    func sendKey(_ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [],
                          in window: NSWindow, app: NSApplication) {
         guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
                                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
