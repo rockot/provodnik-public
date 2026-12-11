@@ -22,6 +22,6 @@ Provodnik is a native file manager for Apple silicon Macs running macOS 13 Ventu
 
 ## Contribute
 
-The 0.2.7 candidate adds role-specific sidebar icons and a **Places** section for Home, This Computer, drives, available cloud folders, Network and Trash. In the signed candidate `ed69d29`, opening Trash in Finder returns a permission error. Dropping files on Trash asks for confirmation. One Undo restores the whole group. Run `Scripts/test-windows.sh --places` for the focused acceptance suite. [User guide](docs/USER-GUIDE.en.md#browse-folders) · [Acceptance results](docs/iterations/0.2-10-results.md)
+The 0.2.7 candidate adds role-specific sidebar icons and a **Places** section for Home, This Computer, drives, available cloud folders, Network and Trash. Click Trash and allow the macOS request to control Finder to open the system Trash. You can change this permission under System Settings → Privacy & Security → Automation. Dropping files on Trash asks for confirmation. One Undo restores the whole group. Run `Scripts/test-windows.sh --places` for the focused acceptance suite. [User guide](docs/USER-GUIDE.en.md#browse-folders) · [Acceptance results](docs/iterations/0.2-10-results.md)
 
 Fork the repository and open a pull request against `master`. [Contributor guide](CONTRIBUTING.md#english) · [English roadmap](docs/ROADMAP.en.md) · [MIT license](LICENSE)

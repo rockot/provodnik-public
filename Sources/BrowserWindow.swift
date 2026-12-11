@@ -1685,18 +1685,35 @@ extension BrowserWindow {
         if node.kind == .network || node.kind == .computer {
             if tree.isItemExpanded(node) { tree.collapseItem(node) } else { tree.expandItem(node) }
         } else if node.kind == .trash {
-            let workspace = NSWorkspace.shared
-            guard let finder = workspace.urlForApplication(withBundleIdentifier: "com.apple.finder") else { return }
-            let trash = SidebarPlaces.home.appendingPathComponent(".Trash", isDirectory: true)
-            workspace.open([trash], withApplicationAt: finder, configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, error in
-                if let error { DispatchQueue.main.async { self?.showError(error) } }
-            }
+            openFinderTrash()
         } else if node.kind == .missing { chooseAccess() }
         else if let url = node.url {
             if !explorer.permits(url) { presentAccessPanel(startingAt: url); return }
             navigate(url)
             window?.makeFirstResponder(tree)
         }
+    }
+
+    private func openFinderTrash() {
+        let script = NSAppleScript(source: """
+            tell application id "com.apple.finder"
+                open trash
+                activate
+            end tell
+            """)
+        var details: NSDictionary?
+        if let script {
+            script.executeAndReturnError(&details)
+            if details == nil { return }
+        }
+        let code = (details?[NSAppleScript.errorNumber] as? NSNumber)?.intValue ?? -1
+        let message: String
+        if code == Int(errAEEventNotPermitted) {
+            message = "Чтобы открыть Корзину, разрешите «Проводнику» управлять Finder в Системных настройках → Конфиденциальность и безопасность → Автоматизация."
+        } else {
+            message = details?[NSAppleScript.errorMessage] as? String ?? "Не удалось открыть Корзину в Finder."
+        }
+        showError(NSError(domain: NSOSStatusErrorDomain, code: code, userInfo: [NSLocalizedDescriptionKey: message]))
     }
 
     private func availableDirectory(_ url: URL) -> Bool {

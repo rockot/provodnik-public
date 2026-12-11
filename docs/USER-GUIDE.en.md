@@ -8,7 +8,7 @@ Choose the folders or volumes to grant access when you first open the app. You c
 
 In candidate 0.2.7, **Быстрый доступ** (Quick Access) includes Downloads, Documents, Desktop and your pins. In **Места** (Places), click Home or a cloud provider to open its actual folder. Click **Этот компьютер** (This Computer) to expand disks and granted locations. Click **Сеть** (Network) to see mounted network volumes. macOS can ask you to select the folder for access. Each location has an icon for its role.
 
-In signed candidate `ed69d29`, clicking **Корзина** (Trash) returns a macOS permission error when opening Finder. Dropping files on this row opens a confirmation sheet with the number of items. Escape cancels. After confirmation, press ⌘Z once to restore the entire group. Section headers and Network reject file drops. [Sidebar acceptance](iterations/0.2-10.en.md)
+Click **Корзина** (Trash) to open the system Trash in Finder. On the first click, allow macOS to let Проводник control Finder. To change your choice later, open System Settings → Privacy & Security → Automation, expand Проводник and toggle Finder. Dropping files on this row opens a confirmation sheet with the number of items. Escape cancels. After confirmation, press ⌘Z once to restore the entire group. Section headers and Network reject file drops. [Sidebar acceptance](iterations/0.2-10.en.md)
 
 Click the arrow beside a folder to expand its branch. Click the folder name to open it. Right-click, two-finger click, or Control-click a folder for its context menu. **Открыть в новой вкладке** opens it in a background tab. Use `+` or `⌘T` to open an active tab.
 
