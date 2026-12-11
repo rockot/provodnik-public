@@ -4,28 +4,28 @@
 
 This list covers the work remaining after the verified 0.2.2 build. The first group is items 48, 1, 8 and 9, in that order. The second group adds sidebar locations as item 49. Iteration 0.2-09 combines item 9 with items 2, 6, 28 and 50.
 
-On December 11, 2026, the 0.2.6 candidate implements items 2, 6, 9, 28 and 50. 18 of 19 scenarios, the three regression suites and signed ZIP smoke passed. MENU-ALT-07 still needs two press/release cycles of the standalone Option key inside the open file and tree menus. The last public release recorded on December 10 was 0.2.2. [Acceptance results](iterations/0.2-09-results.md) · [Public release](https://github.com/rockot/provodnik-public/releases/tag/v0.2.2)
+On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 acceptance scenarios for items 2, 6, 9, 28 and 50, all three regression suites and the ZIP smoke test. The user verified two Option press-and-release cycles in the open menus for a pair of files and a sidebar folder. The next item is sidebar locations (49). The last public release recorded on December 10 was 0.2.2. [Acceptance results](iterations/0.2-09-results.md) · [Public release](https://github.com/rockot/provodnik-public/releases/tag/v0.2.2)
 
 ## Next work and acceptance
 
 1. **File dragging (48).** The automated acceptance and signed ZIP checks passed for the 0.2.3 candidate. The window suite covers moves within the table, both directions between the table and tree, moves between tree branches, and drops onto tabs. It also checks Undo, modifiers, name conflicts and a second volume. The physical trackpad retake remains a follow-up. [Scenarios and results](iterations/0.2-06.en.md)
 2. **Share (1).** Implemented in the local 0.2.4 candidate. Opening the macOS share picker and pinning the installed Telegram Desktop were verified from the unpacked build. On macOS, Provodnik delivers file URLs through Launch Services. A local receiver verified exact filenames and contents from the sandboxed sender. The user confirmed that sharing via Telegram works on December 4, 2026. A separate restart with the pin and changes to system extension availability remain follow-ups. [Acceptance scenarios](iterations/0.2-07.md)
 3. **Pinned application (8).** Verified in the signed 0.2.5 candidate. The eight window cases, regression suites and two real editor checks from the unpacked ZIP passed. [Acceptance results](iterations/0.2-08-results.md)
-4. **Advanced actions (9).** The approved 0.2-09 scope covers Show in Finder (2), Open in Terminal (6), Rename by Pattern (28) and Compare File Contents (50). Option exposes them directly in place of their submenu. Copy Path remains at the top level and editor settings stay in Open With. Fifteen native cases and four checks from the unpacked ZIP define acceptance. [Acceptance specification](iterations/0.2-09.en.md)
+4. **Advanced actions (9).** Verified in 0.2.6. Show in Finder (2), Open in Terminal (6), Rename by Pattern (28) and Compare File Contents (50) are available through a submenu. Holding Option shows the applicable commands directly. Fifteen native window scenarios and four checks from the unpacked ZIP passed. [Acceptance results](iterations/0.2-09-results.md)
 
 **Second group (49).** Add Downloads, Documents and Desktop alongside user pins. Locations include Home, the current Mac, its startup disk, mounted volumes and available iCloud Drive and Google Drive folders. Network lists mounted network volumes. Trash opens the system Trash and uses the existing confirmation and Undo on drop. Verify the paths for local Desktop and Documents folders and a single connected Google Drive account. Check folder expansion, a test-file drop onto a valid folder, an absent provider, a newly mounted volume, an empty Network list, and confirming or cancelling a drop onto Trash. Full provider status and server connections remain in items 35–37. [Finder sidebar](https://support.apple.com/guide/mac-help/organize-your-files-in-the-finder-mchle9f0a1b2/mac) · [Drive for desktop](https://support.google.com/drive/answer/12178485)
 
 ## Context menu
 
 1. **Share** is implemented. The user confirmed sending files through Telegram Desktop. Retest the saved destination after restart and changes to system sharing extensions. [Share acceptance](iterations/0.2-07.md)
-2. **Show in Finder** for a file, folder, or search result. Select items together when they are in the same folder.
+2. **Show in Finder** selects the original items, grouping them by parent folder. Verified in 0.2.6.
 3. Add and remove **Finder color tags**, including tags for a mixed selection.
 4. Apply existing **Finder text tags** and create new ones.
 5. Set and clear **one-to-five-star ratings** with metadata that follows the item through file operations.
-6. **Open in Terminal** with the correct working directory.
+6. **Open in Terminal** opens one session in the working directory for the selection or list background. Verified in 0.2.6.
 7. **Show Get Info in Finder** for the selected item, subject to sandbox support.
 8. **Open in a pinned application** when it supports the selection. Verified in 0.2.5.
-9. Expose **advanced actions** through an explicit menu entry and the Option key.
+9. **Advanced actions** are available through the submenu and the Option key. Verified in 0.2.6.
 10. **Customize the context menu**.
 
 ## Navigation, views, and search
@@ -50,7 +50,7 @@ On December 11, 2026, the 0.2.6 candidate implements items 2, 6, 9, 28 and 50. 1
 
 ## File operations and archives
 
-28. Batch rename with preview, collision checks, and grouped undo.
+28. Batch rename with preview, collision checks and grouped Undo and Redo. Verified in 0.2.6.
 29. Keep a file shelf for collecting items from several folders before copying or moving them.
 30. Apply one conflict decision to remaining file or folder conflicts in a batch.
 31. Add a **Replace older items only** conflict option.
@@ -84,4 +84,4 @@ On December 11, 2026, the 0.2.6 candidate implements items 2, 6, 9, 28 and 50. 1
 
 ## File comparison
 
-50. Compare the contents of two regular files byte for byte. Implemented in 0.2.6. [Acceptance](iterations/0.2-09.en.md)
+50. Compare the contents of two regular files byte for byte. Verified in 0.2.6. [Acceptance results](iterations/0.2-09-results.md)
