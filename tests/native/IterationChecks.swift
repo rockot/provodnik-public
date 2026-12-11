@@ -68,7 +68,7 @@ extension Checks {
         try expect(app.sendAction(action, to: item.target, from: item), "AppKit did not deliver menu action \(command)")
     }
 
-    private func titles(_ menu: NSMenu?) -> [String] { menu?.items.map(\.title) ?? [] }
+    private func titles(_ menu: NSMenu?) -> [String] { menu?.items.filter { !$0.isHidden }.map(\.title) ?? [] }
 
     private func checkTree() throws {
         NSPasteboard.general.clearContents()
@@ -81,7 +81,8 @@ extension Checks {
         let beforeSelection = view.selected
         let beforeScroll = view.tableScroll.contentView.bounds.origin
         let ordinary = try treeMenu(incoming)
-        try expect(titles(ordinary) == [Command.open, .openInNewTab, .copyPath, .cut, .rename, .trash, .delete, .share, .properties].map(\.title),
+        try expect(titles(ordinary) == [Command.open, .openInNewTab, .copyPath, .cut, .rename, .trash, .delete].map(\.title)
+                   + ["Дополнительные команды", Command.share.title, Command.properties.title],
                    "TREE-01 ordinary folder action set")
         let row = treeRow(incoming)!
         view.tree.scrollRowToVisible(row)
@@ -140,13 +141,15 @@ extension Checks {
         explorer.favorites = [incoming, root.appendingPathComponent("Исчезнувшее закрепление")]
         view.rebuildTree()
         let pin = try treeMenu(incoming, kind: .favorite)
-        try expect(titles(pin) == [Command.open, .openInNewTab, .copyPath, .unpin, .share, .properties].map(\.title),
+        try expect(titles(pin) == [Command.open, .openInNewTab, .copyPath, .unpin].map(\.title)
+                   + ["Дополнительные команды", Command.share.title, Command.properties.title],
                    "TREE-03 favorite commands")
         try invoke(pin, .unpin)
         let afterUnpin = try snapshot(files)
         try expect(!explorer.favorites.contains(incoming) && baseline == afterUnpin, "TREE-03 unpin only changes favorites")
         let rootMenu = try treeMenu(root, kind: .root)
-        try expect(titles(rootMenu) == [Command.open, .openInNewTab, .copyPath, .share, .properties].map(\.title)
+        try expect(titles(rootMenu) == [Command.open, .openInNewTab, .copyPath].map(\.title)
+                   + ["Дополнительные команды", Command.share.title, Command.properties.title]
                    && view.treeContext(0) == nil && view.treeContext(-1) == nil, "TREE-03 root, group and empty commands")
         let volume = try treeMenu(mountedVolume)
         try expect(!FileOperations.sameVolume(mountedVolume, root) && titles(volume) == titles(rootMenu),
