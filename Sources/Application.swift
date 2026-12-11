@@ -12,6 +12,7 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     var busy = false
     var undoAvailable = false
     var redoAvailable = false
+    var mountedVolumes = SidebarVolume.mounted
     var favorites: [URL]
     var hidden: Bool
     var keyMonitor: Any?
@@ -41,6 +42,10 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let center = NSWorkspace.shared.notificationCenter
+        for change in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
+            center.addObserver(self, selector: #selector(volumesChanged), name: change, object: nil)
+        }
         buildMenu()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
@@ -53,6 +58,10 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
         if access.locations.isEmpty && testRoot == nil { primary.chooseAccess() }
         else if files.hasExtractionRecovery { recover(in: primary, completeMove: false) }
         else { checkRecovery(in: primary) }
+    }
+
+    @objc private func volumesChanged() {
+        DispatchQueue.main.async { self.windows.forEach { $0.rebuildTree() } }
     }
 
     var front: BrowserWindow? {
