@@ -81,7 +81,8 @@ struct OperationResult {
 struct DeletionTarget {
     let url: URL
     var isRegularFile: Bool { identity.kind == S_IFREG }
-    fileprivate let parent: URL
+    var isDirectory: Bool { identity.kind == S_IFDIR }
+    let parent: URL
     fileprivate let parentIdentity: ObjectIdentity
     fileprivate let identity: ObjectIdentity
 }
@@ -781,22 +782,28 @@ final class FileOperations {
     }
 
     static func deletionTarget(_ url: URL) throws -> DeletionTarget {
+        let target = try contextTarget(url)
+        guard target.url.path != "/", target.identity.device == target.parentIdentity.device,
+              target.identity != target.parentIdentity else { throw OperationError.invalid(url) }
+        return target
+    }
+
+    static func contextTarget(_ url: URL) throws -> DeletionTarget {
         let path = url.standardizedFileURL
         let parent = path.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
-        let source = parent.appendingPathComponent(path.lastPathComponent, isDirectory: path.hasDirectoryPath)
+        let source = path.path == "/" ? path : parent.appendingPathComponent(path.lastPathComponent, isDirectory: path.hasDirectoryPath)
         let fd = try openDirectory(parent)
         defer { close(fd) }
         let parentIdentity = try identity(fd, at: parent)
-        let identity = try identity(in: fd, name: source.lastPathComponent, at: source)
-        guard source.path != "/", identity.device == parentIdentity.device, identity != parentIdentity,
-              [S_IFREG, S_IFDIR, S_IFLNK].contains(identity.kind) else {
+        let identity = source.path == "/" ? parentIdentity : try identity(in: fd, name: source.lastPathComponent, at: source)
+        guard [S_IFREG, S_IFDIR, S_IFLNK].contains(identity.kind) else {
             throw OperationError.invalid(source)
         }
         return DeletionTarget(url: source, parent: parent, parentIdentity: parentIdentity, identity: identity)
     }
 
     static func isCurrent(_ target: DeletionTarget) -> Bool {
-        guard let current = try? deletionTarget(target.url) else { return false }
+        guard let current = try? contextTarget(target.url) else { return false }
         return current.parent == target.parent && current.parentIdentity == target.parentIdentity
             && current.identity == target.identity
     }
