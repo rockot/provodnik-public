@@ -333,7 +333,7 @@ final class PackageSmoke {
         return app
     }
 
-    private func checkTableToTreeDrop(in view: BrowserWindow, explorer: ExplorerApplication,
+    func checkTableToTreeDrop(in view: BrowserWindow, explorer: ExplorerApplication,
                                      app: NSApplication, window: NSWindow) throws {
         let sourceMaterials = inbound.appendingPathComponent("Материалы", isDirectory: true)
         let targetMaterials = project.appendingPathComponent("Материалы", isDirectory: true)
