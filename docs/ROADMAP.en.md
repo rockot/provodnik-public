@@ -8,6 +8,8 @@ On December 10, 2026, GitHub Releases listed 0.2.2 as the latest public release.
 
 ## Next work and acceptance
 
+For a new session, open the public working copy on `codex/advanced-context-menu`. Commit `c1b43c7` contains the specification and baseline tests. Start from the working copy root. [Acceptance in English](iterations/0.2-09.en.md) · [Ready-to-run goal](iterations/0.2-09.md#текст-для-запуска)
+
 1. **File dragging (48).** The automated acceptance and signed ZIP checks passed for the 0.2.3 candidate. The window suite covers moves within the table, both directions between the table and tree, moves between tree branches, and drops onto tabs. It also checks Undo, modifiers, name conflicts and a second volume. The physical trackpad retake remains a follow-up. [Scenarios and results](iterations/0.2-06.en.md)
 2. **Share (1).** Implemented in the local 0.2.4 candidate. Opening the macOS share picker and pinning the installed Telegram Desktop were verified from the unpacked build. On macOS, Provodnik delivers file URLs through Launch Services. A local receiver verified exact filenames and contents from the sandboxed sender. The user confirmed that sharing via Telegram works on December 4, 2026. A separate restart with the pin and changes to system extension availability remain follow-ups. [Acceptance scenarios](iterations/0.2-07.md)
 3. **Pinned application (8).** Verified in the signed 0.2.5 candidate. The eight window cases, regression suites and two real editor checks from the unpacked ZIP passed. [Acceptance results](iterations/0.2-08-results.md)
