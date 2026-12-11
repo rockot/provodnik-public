@@ -2635,11 +2635,28 @@ extension BrowserWindow {
         return node
     }
 
+    private func trashDropOperation(_ info: NSDraggingInfo) -> NSDragOperation {
+        let mask = info.draggingSourceOperationMask
+        guard mask.contains(.move) || mask.contains(.delete), canDelete(dropURLs(info)) else { return [] }
+        return mask.contains(.move) ? .move : .delete
+    }
+
     func outlineView(_ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo,
                      proposedItem _: Any?, proposedChildIndex _: Int) -> NSDragOperation {
         // AppKit can propose inserting a child under the parent when the pointer is near a row edge.
         // File transfers always target the folder row under the pointer.
-        guard let node = treeDropNode(outlineView, at: info), let target = node.url else {
+        let proposed = treeDropNode(outlineView, at: info)
+        if let node = proposed, node.kind == .trash {
+            tree.hover(on: nil)
+            let operation = trashDropOperation(info)
+            if operation.isEmpty { clearDragNotice(on: outlineView) }
+            else {
+                showDragNotice("Переместить в Корзину", on: outlineView)
+                outlineView.setDropItem(node, dropChildIndex: NSOutlineViewDropOnItemIndex)
+            }
+            return operation
+        }
+        guard let node = proposed, let target = node.url else {
             tree.hover(on: nil)
             clearDragNotice(on: outlineView)
             return []
@@ -2655,8 +2672,14 @@ extension BrowserWindow {
         tree.hover(on: nil)
         defer { clearDragNotice(on: outlineView) }
         guard index == NSOutlineViewDropOnItemIndex, let approved = item as? TreeNode,
-              let node = treeDropNode(outlineView, at: info), let target = node.url,
-              node.key == approved.key else { return false }
+              let node = treeDropNode(outlineView, at: info), node === approved else { return false }
+        if node.kind == .trash {
+            guard !trashDropOperation(info).isEmpty else { return false }
+            do { deleteItems(try dropURLs(info).map(FileOperations.deletionTarget), permanently: false) }
+            catch { showError(error); return false }
+            return true
+        }
+        guard let target = node.url else { return false }
         return acceptDrop(info, at: target)
     }
 }
