@@ -10,7 +10,7 @@ cleanup() {
 trap cleanup EXIT
 mkdir -p "$tmp/modules"
 # These focused runs create a fresh stand for each case after compilation.
-if [[ "${1:-}" != "--drag-routes" && "${1:-}" != "--pinned-open-with" && "${1:-}" != "--advanced-menu" ]]; then
+if [[ "${1:-}" != "--drag-routes" && "${1:-}" != "--pinned-open-with" && "${1:-}" != "--advanced-menu" && "${1:-}" != "--places" ]]; then
     fixture=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
     iteration=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
     context=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new --large)
@@ -30,7 +30,7 @@ xcrun --sdk macosx swiftc -g -swift-version 5 -target arm64-apple-macosx13.0 \
   -module-cache-path "$tmp/modules" "${sources[@]}" tests/native/WindowChecks.swift tests/native/IterationChecks.swift \
   tests/native/ContextChecks.swift tests/native/TabChecks.swift tests/native/DragRouteChecks.swift \
   tests/native/OpenWithChecks.swift tests/native/PinnedOpenWithChecks.swift tests/native/AdvancedMenuChecks.swift \
-  tests/native/AdvancedFileChecks.swift tests/native/AdvancedWorkspaceProbe.swift \
+  tests/native/AdvancedFileChecks.swift tests/native/AdvancedWorkspaceProbe.swift tests/native/PlacesChecks.swift \
   tests/native/ZipChecks.swift tests/native/ZipCreationChecks.swift tests/native/LayoutChecks.swift \
   tests/native/PropertiesChecks.swift tests/native/ExtractionChecks.swift \
   -I "$tmp/zip" -L "$tmp/zip" -lZIPFoundation -o "$tmp/windows"
@@ -102,7 +102,21 @@ check_advanced_menu() {
     done
     return "$result"
 }
-if [[ "${1:-}" = "--advanced-menu" ]]; then
+check_places() {
+    local stand scenario result=0
+    stand=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+    "$tmp/windows" "$stand" PLACES-CONTROL || return 1
+    for scenario in PLACES-01 PLACES-02 PLACES-03 PLACES-04 PLACES-05 PLACES-06 PLACES-07 PLACES-08; do
+        stand=$(TMPDIR="$tmp" python3 tests/acceptance/stand.py new)
+        echo "$scenario"
+        "$tmp/windows" "$stand" "$scenario" || result=1
+    done
+    return "$result"
+}
+if [[ "${1:-}" = "--places" ]]; then
+    check_places
+    exit
+elif [[ "${1:-}" = "--advanced-menu" ]]; then
     check_advanced_menu
     exit
 elif [[ "${1:-}" = "--pinned-open-with" ]]; then

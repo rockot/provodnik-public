@@ -22,7 +22,7 @@ extension Checks {
         return view.tree.item(atRow: treeRow(url, kind: kind)!) as! TreeNode
     }
 
-    private func dragFromTable(_ names: [String]) throws -> DropInfo {
+    func dragFromTable(_ names: [String]) throws -> DropInfo {
         try select(names)
         let writers = view.table.selectedRowIndexes.compactMap {
             view.table.dataSource?.tableView?(view.table, pasteboardWriterForRow: $0)
@@ -41,7 +41,7 @@ extension Checks {
         return DropInfo(window: view.window, writers: [writer])
     }
 
-    private func pointDrag(_ info: DropInfo, at item: TreeNode, nearEdge: Bool = false) {
+    func pointDrag(_ info: DropInfo, at item: TreeNode, nearEdge: Bool = false) {
         let row = view.tree.row(forItem: item)
         guard row >= 0 else {
             info.draggingLocation = .zero
@@ -53,7 +53,7 @@ extension Checks {
         info.draggingLocation = view.tree.convert(point, to: nil)
     }
 
-    private func dropOnTree(_ info: DropInfo, _ item: TreeNode, as expected: NSDragOperation) throws {
+    func dropOnTree(_ info: DropInfo, _ item: TreeNode, as expected: NSDragOperation) throws {
         let index = NSOutlineViewDropOnItemIndex
         pointDrag(info, at: item)
         try expect(view.outlineView(view.tree, validateDrop: info, proposedItem: item,

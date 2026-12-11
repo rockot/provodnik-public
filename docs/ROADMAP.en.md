@@ -15,6 +15,8 @@ On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 accep
 
 **Second group (49).** Add Downloads, Documents and Desktop alongside user pins. Locations include Home, the current Mac, its startup disk, mounted volumes and available iCloud Drive and Google Drive folders. Network lists mounted network volumes. Trash opens the system Trash and uses the existing confirmation and Undo on drop. Verify the paths for local Desktop and Documents folders and a single connected Google Drive account. Check folder expansion, a test-file drop onto a valid folder, an absent provider, a newly mounted volume, an empty Network list, and confirming or cancelling a drop onto Trash. Full provider status and server connections remain in items 35–37. [Finder sidebar](https://support.apple.com/guide/mac-help/organize-your-files-in-the-finder-mchle9f0a1b2/mac) · [Drive for desktop](https://support.google.com/drive/answer/12178485)
 
+For candidate 0.2.7, Trash is a direct child of Places. Each sidebar object gets a recognizable icon, including the existing This Computer entry. Eight native window cases and four checks from the extracted ZIP are specified. On 0.2.6, the control and PLACES-05 passed. Seven new window cases exposed missing rows or icons. The three regression suites and baseline ZIP smoke passed. The branch is `codex/sidebar-places`. [Acceptance and regression](iterations/0.2-10.en.md) · [Baseline results](iterations/0.2-10-results.md)
+
 ## Context menu
 
 1. **Share** is implemented. The user confirmed sending files through Telegram Desktop. Retest the saved destination after restart and changes to system sharing extensions. [Share acceptance](iterations/0.2-07.md)
@@ -80,7 +82,7 @@ On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 accep
 ## Dragging and sidebar locations
 
 48. Implemented dragging between the file table, folder tree and tabs. Accepted for the 0.2.3 candidate using the AppKit and file-operation suites, a verified signed ZIP and green GitHub Actions. Physical trackpad acceptance across the routes and second volume is deferred. [Iteration results](iterations/0.2-06-results.md)
-49. Add standard folders, drives, Network and Trash to the sidebar. Resolve each location on the current Mac.
+49. **Sidebar locations.** Acceptance prepared for 0.2-10. Include Trash directly in Places and role-specific icons for every object, including This Computer. [Scope and tests](iterations/0.2-10.en.md)
 
 ## File comparison
 

@@ -22,4 +22,6 @@ Provodnik is a native file manager for Apple silicon Macs running macOS 13 Ventu
 
 ## Contribute
 
+Sidebar locations (item 49) are planned for 0.2.7. On `codex/sidebar-places`, run `Scripts/test-windows.sh --places` to reproduce the acceptance baseline. [Scope and tests](docs/iterations/0.2-10.en.md) · [Baseline results](docs/iterations/0.2-10-results.md)
+
 Fork the repository and open a pull request against `master`. [Contributor guide](CONTRIBUTING.md#english) · [English roadmap](docs/ROADMAP.en.md) · [MIT license](LICENSE)

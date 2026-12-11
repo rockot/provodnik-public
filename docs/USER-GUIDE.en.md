@@ -6,6 +6,8 @@
 
 Choose the folders or volumes to grant access when you first open the app. You can add more through **Файл → Выбрать доступную папку…** (*File → Choose a folder to grant access*) or the `⋯` menu. Grant access again when setting up the app on another Mac.
 
+In 0.2.6, **Быстрый доступ** (Quick Access) shows your pinned folders. **Этот компьютер** (This Computer) lists the locations you have granted access to. The planned Places section, including the Trash row and new icons, is described in the [0.2-10 specification](iterations/0.2-10.en.md).
+
 Click the arrow beside a folder to expand its branch. Click the folder name to open it. Right-click, two-finger click, or Control-click a folder for its context menu. **Открыть в новой вкладке** opens it in a background tab. Use `+` or `⌘T` to open an active tab.
 
 Drag the divider between the tree and the file table to resize the panes. Drag a column edge to resize it. Click a heading to sort. Opening a folder shows its first row. Switching tabs restores each tab's scroll position.
