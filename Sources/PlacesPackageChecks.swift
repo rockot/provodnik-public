@@ -105,11 +105,73 @@ extension PackageSmoke {
             }
         }
         print("TRASH · " + moved.trashLocations.values.map(\.path).joined(separator: " | "))
+        let marker = project.appendingPathComponent("Маркер ' " + id + " #", isDirectory: true)
+        let child = "Содержимое.txt"
+        try FileManager.default.createDirectory(at: marker, withIntermediateDirectories: false)
+        try data[0].write(to: marker.appendingPathComponent(child))
+        var trashedMarker: NSURL?
+        try FileManager.default.trashItem(at: marker, resultingItemURL: &trashedMarker)
+        guard let markerReceipt = trashedMarker as URL? else { throw Failure("Нет системного пути маркера") }
+        defer {
+            if FileOperations.exists(markerReceipt), !FileOperations.exists(marker) {
+                try? FileManager.default.moveItem(at: markerReceipt, to: marker)
+            }
+        }
+
+        let subject = view.tab
+        let tabCount = view.tabs.count
+        let finderPID = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.processIdentifier
+        func finderWindows() throws -> [Int] {
+            guard let finderPID, let windows = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]]
+            else { throw Failure("Нет списка окон Finder") }
+            return windows.filter {
+                $0[kCGWindowOwnerPID as String] as? Int32 == finderPID && $0[kCGWindowLayer as String] as? Int == 0
+            }.compactMap { $0[kCGWindowNumber as String] as? Int }
+        }
+        let before = try finderWindows()
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        func hasRow(_ name: String) -> Bool {
+            guard let index = subject.items.firstIndex(where: { $0.name == name }),
+                  let cell = view.table.view(atColumn: 0, row: index, makeIfNecessary: true) else { return false }
+            return controls(cell).compactMap { $0 as? NSTextField }.contains { $0.stringValue == name }
+        }
+        func waitForList(_ title: String, _ match: @escaping () -> Bool) throws {
+            try wait(title, timeout: 120) { subject.loaded && (subject.failure != nil || match()) }
+            if let error = subject.failure { throw Failure(title + " · " + error) }
+        }
+        view.tree.open(trash)
+        try waitForList("таблица Корзины") { hasRow(markerReceipt.lastPathComponent) && paths.allSatisfy { hasRow($0.lastPathComponent) } }
+        guard view.tab === subject, view.tabs.count == tabCount, subject.location == FinderTrash.root,
+              !view.enabled(.newFolder), !view.enabled(.paste),
+              try finderWindows() == before,
+              front != ProcessInfo.processInfo.processIdentifier || NSWorkspace.shared.frontmostApplication?.processIdentifier == front
+        else { throw Failure("Щелчок изменил окно Finder, активную вкладку или её команды") }
+        let folderIndex = subject.items.firstIndex { $0.name == markerReceipt.lastPathComponent && $0.folder }!
+        view.table.selectRowIndexes(IndexSet(integer: folderIndex), byExtendingSelection: false)
+        view.openSelection()
+        try waitForList("вложенная удалённая папка") { hasRow(child) }
+        guard subject.items.count == 1, subject.items[0].size == data[0].count, subject.items[0].date != nil
+        else { throw Failure("Не совпали метаданные вложенного файла") }
+        view.perform(.up)
+        try waitForList("вверх в Корзину") { subject.location == FinderTrash.root && hasRow(markerReceipt.lastPathComponent) }
+        view.perform(.back)
+        try waitForList("назад к вложенному файлу") { hasRow(child) }
+        view.perform(.forward)
+        try waitForList("вперёд в Корзину") { subject.location == FinderTrash.root && paths.allSatisfy { hasRow($0.lastPathComponent) } }
         guard view.explorer.undoAvailable else { throw Failure("Нет групповой отмены") }
         result = nil
         sendKey("z", code: 6, modifiers: .command, in: window, app: app)
         try wait("⌘Z") { result != nil && !view.explorer.busy }
         try checkOriginals()
-        print("PASS · ZIP Trash · sheet count 2, Esc, confirmed group and physical bytes after one Undo")
+        try waitForList("Корзина обновилась после ⌘Z") {
+            hasRow(markerReceipt.lastPathComponent) && paths.allSatisfy { original in
+                !subject.items.contains { $0.name == original.lastPathComponent }
+            }
+        }
+        try FileManager.default.moveItem(at: markerReceipt, to: marker)
+        guard try Data(contentsOf: marker.appendingPathComponent(child)) == data[0], !FileOperations.exists(markerReceipt),
+              try finderWindows() == before else { throw Failure("Проверка возврата маркера или окон Finder") }
+        print("PASS · PLACES-12 · current tab, system Trash rows and metadata, nested folder, Up/Back/Forward, unchanged Finder windows, Esc and one Undo")
+
     }
 }
