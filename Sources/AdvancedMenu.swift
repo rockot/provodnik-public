@@ -83,6 +83,18 @@ extension BrowserWindow {
                 }
             }
         }
+        if scope == .list, PatternRename.supports(targets, permits: explorer.permits) {
+            add("Переименовать по шаблону…", enabled: { [weak self] in self?.explorer.busy == false }) { view in
+                guard let window = view.window else { return }
+                PatternRenameSheet(targets: targets).present(in: window) { [weak view] pattern in
+                    guard let view else { return }
+                    let explorer = view.explorer
+                    explorer.run(in: view, initial: "Переименование…") { token in
+                        explorer.files.renameGroup(targets, pattern: pattern, token: token, permits: explorer.permits)
+                    }
+                }
+            }
+        }
         menu.install(actions)
     }
 

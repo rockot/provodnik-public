@@ -165,6 +165,7 @@ private struct OperationJournal: Codable {
     var temporary: [URL] = []
     var crossMove: CrossMove?
     var history: String?
+    var renamingGroup: Bool?
     var grouping: Bool?
     var updatingArchive: Bool?
     var claimingArchive: Bool?
@@ -202,7 +203,7 @@ final class FileOperations {
     var hasExtractionRecovery: Bool { journal.extraction != nil }
     var needsRecovery: Bool {
         journal.pending != nil || journal.crossMove != nil || journal.history != nil
-            || journal.grouping == true || journal.updatingArchive == true
+            || journal.grouping == true || journal.renamingGroup == true || journal.updatingArchive == true
             || journal.extraction != nil || !journal.active.isEmpty || !journal.temporary.isEmpty
     }
 
@@ -416,6 +417,7 @@ final class FileOperations {
                     let remaining = Array(journal.active.dropFirst(journal.grouping == true ? 1 : 0).map(\.to))
                     journal.active.removeAll()
                     journal.grouping = nil
+                    journal.renamingGroup = nil
                     journal.updatingArchive = nil
                     try save()
                     throw OperationError.retainedGroup(remaining, OperationError.invalid(step.to), error)
@@ -429,6 +431,7 @@ final class FileOperations {
             if removingFolder { _ = rmdir(step.to.path) }
         }
         journal.grouping = nil
+        journal.renamingGroup = nil
         journal.updatingArchive = nil
         try save()
     }
@@ -720,6 +723,71 @@ final class FileOperations {
         journal.claimingArchive = nil
         try save()
         if let claimError { throw claimError }
+    }
+
+    func renameGroup(_ targets: [DeletionTarget], pattern: String, token: StopToken,
+                     permits: (URL) -> Bool) -> OperationResult {
+        do {
+            try begin()
+            for target in targets {
+                guard permits(target.url), permits(target.parent), Self.isCurrent(target) else {
+                    throw OperationError.changed(target.url)
+                }
+            }
+            guard !targets.isEmpty else { return OperationResult() }
+            guard PatternRename.supports(targets, permits: permits) else { throw OperationError.invalid(targets[0].url) }
+            let changes = try PatternRename.plan(pattern, for: targets).filter(\.changesName)
+            guard !changes.isEmpty else { return OperationResult() }
+            journal.renamingGroup = true
+            try save()
+            do {
+                for change in changes {
+                    let target = change.source
+                    let parent = try Self.openDirectory(target.parent)
+                    defer { close(parent) }
+                    let signature = try stamp(target.url, token: token)
+                    func moveWithinParent(_ from: URL, to: URL, notify: Bool) throws {
+                        try apply(RenameStep(from: from, to: to, stamp: signature), token: token, beforeRename: {
+                            if notify {
+                                do { try hook(.beforeGroupMove, target.url) }
+                                catch { throw NSError(domain: (error as NSError).domain, code: (error as NSError).code,
+                                                      userInfo: [NSFilePathErrorKey: target.url.path,
+                                                                 NSLocalizedDescriptionKey: error.localizedDescription]) }
+                            }
+                            guard permits(target.parent), permits(from),
+                                  try Self.identity(parent, at: target.parent) == target.parentIdentity,
+                                  try Self.identity(in: parent, name: from.lastPathComponent, at: from) == target.identity,
+                                  let current = try? Self.contextTarget(from),
+                                  current.parentIdentity == target.parentIdentity, current.identity == target.identity else { throw OperationError.changed(from) }
+                        }, renameItem: {
+                            guard renameatx_np(parent, from.lastPathComponent, parent, to.lastPathComponent,
+                                               UInt32(RENAME_EXCL)) == 0 else { throw self.posixError(to) }
+                        })
+                    }
+                    if change.caseOnly {
+                        let temp = target.parent.appendingPathComponent(".Проводник-" + UUID().uuidString)
+                        try moveWithinParent(target.url, to: temp, notify: true)
+                        try moveWithinParent(temp, to: change.destination, notify: false)
+                    } else {
+                        try moveWithinParent(target.url, to: change.destination, notify: true)
+                    }
+                }
+                try token.check()
+            } catch {
+                let cause = error
+                guard journal.pending == nil else { throw OperationError.recovery }
+                do { try rollbackTransaction() }
+                catch OperationError.retainedGroup(let locations, _, let rollback) {
+                    throw OperationError.retainedGroup(locations, cause, rollback)
+                }
+                if case OperationError.cancelled = cause { return OperationResult(stopped: true) }
+                throw cause
+            }
+            journal.renamingGroup = nil
+            try finish()
+            return OperationResult(completed: changes.map(\.destination),
+                                   changedDirectories: Set(changes.map { $0.source.parent }))
+        } catch { return OperationResult(errors: [error]) }
     }
 
     func renameItem(_ url: URL, name: String) throws -> URL {
@@ -1224,7 +1292,7 @@ final class FileOperations {
             journal.restoringGroup = nil
             try save()
         }
-        if journal.grouping == true || journal.updatingArchive == true {
+        if journal.grouping == true || journal.renamingGroup == true || journal.updatingArchive == true {
             try rollbackTransaction()
             if let archiveConflict { throw archiveConflict }
             return
@@ -1286,7 +1354,7 @@ final class FileOperations {
         var ready: [RenameStep] = []
         func key(_ url: URL) -> String {
             let parent = url.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
-            return parent.appendingPathComponent(url.lastPathComponent).path.precomposedStringWithCanonicalMapping
+            return PatternRename.key(parent.appendingPathComponent(url.lastPathComponent))
         }
         func find(_ url: URL, key: String) throws -> FileStamp? {
             if empty.contains(key) { return nil }
