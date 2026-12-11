@@ -99,6 +99,11 @@ extension PackageSmoke {
               paths.allSatisfy({ !FileOperations.exists($0) }) else {
             throw Failure("Корзина: " + (result?.errors.map(\.localizedDescription).joined(separator: ", ") ?? "нет результата"))
         }
+        for (original, bytes) in zip(paths, data) {
+            guard let trashed = moved.trashLocations[original], (try? Data(contentsOf: trashed)) == bytes else {
+                throw Failure("Не совпадают байты в Корзине для " + original.lastPathComponent)
+            }
+        }
         print("TRASH · " + moved.trashLocations.values.map(\.path).joined(separator: " | "))
         guard view.explorer.undoAvailable else { throw Failure("Нет групповой отмены") }
         result = nil
