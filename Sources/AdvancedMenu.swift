@@ -95,7 +95,29 @@ extension BrowserWindow {
                 }
             }
         }
+        if scope == .list, targets.count == 2, targets.allSatisfy(\.isRegularFile) {
+            add("Сравнить содержимое файлов") { $0.compareContents(targets) }
+        }
         menu.install(actions)
+    }
+
+    private func compareContents(_ targets: [DeletionTarget]) {
+        let paths = targets.map { $0.url.path }.joined(separator: "\n")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = Result { try FileComparison.equal(targets[0], targets[1]) }
+            DispatchQueue.main.async {
+                guard let self, self.window?.isVisible == true else { return }
+                do {
+                    if let url = self.invalidAdvancedTarget(targets) { throw OperationError.changed(url) }
+                    let equal = try result.get()
+                    let alert = NSAlert()
+                    alert.messageText = equal ? "Содержимое совпадает" : "Содержимое различается"
+                    alert.informativeText = paths
+                    alert.addButton(withTitle: "OK")
+                    self.showAlert(alert) { _ in }
+                } catch { self.showError(error) }
+            }
+        }
     }
 
     func invalidAdvancedTarget(_ targets: [DeletionTarget]) -> URL? {
