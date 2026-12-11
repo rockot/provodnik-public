@@ -24,6 +24,10 @@ struct WindowChecks {
                 do {
                     let checks = Checks(root: root, app: app, explorer: explorer)
                     if let id = args.last, let route = DragRoute(rawValue: id) { try checks.checkDragRoute(route) }
+                    else if let id = args.last, id.hasPrefix("PLACES-") {
+                        guard let scenario = PlacesCase(rawValue: id) else { throw CheckFailure(reason: "Unknown case " + id) }
+                        try checks.checkPlaces(scenario)
+                    }
                     else if let id = args.last, id.hasPrefix("MENU-ALT-") {
                         guard let scenario = AdvancedMenuCase(rawValue: id) else { throw CheckFailure(reason: "Unknown case " + id) }
                         try checks.checkAdvancedMenu(scenario)

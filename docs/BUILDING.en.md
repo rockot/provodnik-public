@@ -29,6 +29,8 @@ Scripts/smoke-package.sh "$zip" "$sums"
 
 For 0.2-09, launch the unpacked executable with `--package-pinned-open <fresh UUID> --advanced-fixture`. The app creates its test data inside the sandbox, checks the rename and comparison sheets, and prints their disk and UI results to stdout. After `READY`, use the open window for MENU-ALT-07 and MENU-ALT-08. The two TXT files are in a directory containing a space and an apostrophe. [Acceptance steps](iterations/0.2-09.md)
 
+For 0.2-10, run `Scripts/test-windows.sh --places` to compile the native window tests and run the control plus eight independent cases. Each case uses a fresh temporary directory. The baseline exits nonzero on 0.2.6. The existing default suite is the regression baseline. Four further cases require the unpacked 0.2.7 candidate. [Acceptance](iterations/0.2-10.en.md) · [Baseline results](iterations/0.2-10-results.md)
+
 ## Build outputs
 
 `Scripts/build.sh` and `Scripts/package.sh` read `VERSION`. The output directory is `build/release-X.Y.Z/` and contains `Проводник.app`, `Provodnik-X.Y.Z-macOS-arm64.zip`, and `SHA256SUMS`. Pass the same explicit output directory to both commands to build in a separate location. To override the version, set `PROVODNIK_VERSION` for both commands.
