@@ -82,6 +82,7 @@ struct DeletionTarget {
     let url: URL
     var isRegularFile: Bool { identity.kind == S_IFREG }
     var isDirectory: Bool { identity.kind == S_IFDIR }
+    func matches(_ info: stat) -> Bool { identity == ObjectIdentity(info) }
     let parent: URL
     fileprivate let parentIdentity: ObjectIdentity
     fileprivate let identity: ObjectIdentity
