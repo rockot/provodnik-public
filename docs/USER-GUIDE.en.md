@@ -6,7 +6,9 @@
 
 Choose the folders or volumes to grant access when you first open the app. You can add more through **Файл → Выбрать доступную папку…** (*File → Choose a folder to grant access*) or the `⋯` menu. Grant access again when setting up the app on another Mac.
 
-In 0.2.6, **Быстрый доступ** (Quick Access) shows your pinned folders. **Этот компьютер** (This Computer) lists the locations you have granted access to. The planned Places section, including the Trash row and new icons, is described in the [0.2-10 specification](iterations/0.2-10.en.md).
+In candidate 0.2.7, **Быстрый доступ** (Quick Access) includes Downloads, Documents, Desktop and your pins. In **Места** (Places), click Home or a cloud provider to open its actual folder. Click **Этот компьютер** (This Computer) to expand disks and granted locations. Click **Сеть** (Network) to see mounted network volumes. macOS can ask you to select the folder for access. Each location has an icon for its role.
+
+Click **Корзина** (Trash) to open the system Trash in Finder. Dropping files on this row opens a confirmation sheet with the number of items. Escape cancels. After confirmation, press ⌘Z once to restore the entire group. Section headers and Network reject file drops. [Sidebar acceptance](iterations/0.2-10.en.md)
 
 Click the arrow beside a folder to expand its branch. Click the folder name to open it. Right-click, two-finger click, or Control-click a folder for its context menu. **Открыть в новой вкладке** opens it in a background tab. Use `+` or `⌘T` to open an active tab.
 

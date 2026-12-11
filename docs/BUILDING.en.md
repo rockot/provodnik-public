@@ -29,7 +29,7 @@ Scripts/smoke-package.sh "$zip" "$sums"
 
 For 0.2-09, launch the unpacked executable with `--package-pinned-open <fresh UUID> --advanced-fixture`. The app creates its test data inside the sandbox, checks the rename and comparison sheets, and prints their disk and UI results to stdout. After `READY`, use the open window for MENU-ALT-07 and MENU-ALT-08. The two TXT files are in a directory containing a space and an apostrophe. [Acceptance steps](iterations/0.2-09.md)
 
-For 0.2-10, run `Scripts/test-windows.sh --places` to compile the native window tests and run the control plus eight independent cases. Each case uses a fresh temporary directory. The baseline exits nonzero on 0.2.6. The existing default suite is the regression baseline. Four further cases require the unpacked 0.2.7 candidate. [Acceptance](iterations/0.2-10.en.md) · [Baseline results](iterations/0.2-10-results.md)
+For 0.2-10, run `Scripts/test-windows.sh --places` for the control and eight native cases. The default window suite includes them. For the live ZIP cases, launch the extracted binary with `--package-places <fresh UUID>`. This creates temporary fixtures and an independent preferences domain. It reuses folder permissions previously granted to the signed application. The test exercises a real folder drop and the Trash confirmation and Undo, then leaves the window open for the real system locations. The console records successful navigation paths. [Acceptance](iterations/0.2-10.en.md) · [Results](iterations/0.2-10-results.md)
 
 ## Build outputs
 

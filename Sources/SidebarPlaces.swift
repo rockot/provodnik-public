@@ -70,18 +70,20 @@ enum SidebarPlaces {
         for url in (children + grants).sorted(by: { $0.path < $1.path }) {
             guard url.deletingLastPathComponent().path == cloud.path, url.lastPathComponent.hasPrefix("GoogleDrive-"),
                   seen.insert(url.path).inserted, isDirectory(url) else { continue }
-            nodes.append(TreeNode(title: "Google Drive", key: "google:" + url.path, url: url, kind: .root, symbol: "externaldrive.badge.icloud"))
+            nodes.append(TreeNode(title: "Google Drive", key: "google:" + url.path, url: url, kind: .root, symbol: "externaldrive",
+                                  iconURL: NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.drivefs") ?? url))
         }
         return nodes
     }
 
-    static func roots(favorites: [URL], grants: [URL], missing: [String], volumes: [SidebarVolume]) -> [TreeNode] {
+    static func roots(favorites: [URL], grants: [URL], missing: [String], volumes: [SidebarVolume],
+                      providerHome: URL) -> [TreeNode] {
         let quick = quickFolders()
         let quickPaths = Set(quick.compactMap { $0.url?.standardizedFileURL.path })
         let pins = favorites.filter { !quickPaths.contains($0.standardizedFileURL.path) }.map {
             TreeNode(title: $0.lastPathComponent, key: "pin:" + $0.path, url: $0, kind: .favorite)
         }
-        let providers = providers(home: home, grants: grants)
+        let providers = providers(home: providerHome, grants: grants)
         let listed = quickPaths.union([home.path]).union(volumes.map { $0.url.path }).union(providers.compactMap { $0.url?.path })
         let otherRoots = grants.filter { !listed.contains($0.path) }.map {
             TreeNode(title: FileManager.default.displayName(atPath: $0.path), key: $0.path, url: $0, kind: .root)

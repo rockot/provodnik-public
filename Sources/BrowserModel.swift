@@ -201,16 +201,18 @@ final class TreeNode {
     let url: URL?
     let kind: Kind
     let symbol: String
+    let iconURL: URL?
     var group: Bool { kind == .group }
     var children: [TreeNode]?
     var loading = false
 
-    init(title: String, key: String, url: URL? = nil, kind: Kind = .folder, symbol: String = "folder", children: [TreeNode]? = nil) {
+    init(title: String, key: String, url: URL? = nil, kind: Kind = .folder, symbol: String = "folder", iconURL: URL? = nil, children: [TreeNode]? = nil) {
         self.title = title
         self.key = key
         self.url = url
         self.children = children
         self.kind = kind
         self.symbol = symbol
+        self.iconURL = iconURL
     }
 }

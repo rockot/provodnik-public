@@ -1575,7 +1575,8 @@ extension BrowserWindow {
     func rebuildTree() {
         roots = SidebarPlaces.roots(favorites: explorer.favorites,
                                    grants: explorer.testRoot.map { [$0] } ?? explorer.access.locations,
-                                   missing: explorer.access.missing, volumes: explorer.mountedVolumes())
+                                   missing: explorer.access.missing, volumes: explorer.mountedVolumes(),
+                                   providerHome: explorer.testRoot ?? SidebarPlaces.home)
         tree.reloadData()
         followTree()
     }
@@ -1657,8 +1658,13 @@ extension BrowserWindow {
         label.lineBreakMode = .byTruncatingMiddle
         if node.group { label.font = .systemFont(ofSize: 12, weight: .semibold) }
         if node.group || node.kind == .message { return label }
-        let icon = NSImageView(image: NSImage(systemSymbolName: node.symbol, accessibilityDescription: node.title) ?? NSWorkspace.shared.icon(for: .folder))
-        icon.contentTintColor = .controlAccentColor
+        let image = node.iconURL.map { NSWorkspace.shared.icon(forFile: $0.path) }
+            ?? NSImage(systemSymbolName: node.symbol, accessibilityDescription: node.title)
+            ?? NSWorkspace.shared.icon(for: .folder)
+        let icon = NSImageView(image: image)
+        icon.imageScaling = .scaleProportionallyDown
+        icon.setAccessibilityLabel(node.title)
+        if image.isTemplate { icon.contentTintColor = .controlAccentColor }
         icon.widthAnchor.constraint(equalToConstant: 15).isActive = true
         return row([icon, label, stretch()])
     }

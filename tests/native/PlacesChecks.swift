@@ -115,6 +115,7 @@ extension Checks {
             _ = try placesHome(group)
             for title in ["Этот компьютер", "Сеть", "Корзина"] { _ = try member(title, of: group) }
             try expect(!view.roots.contains { $0.title == "Этот компьютер" }, "Этот компьютер продублирован вне Мест")
+            try checkNetworkContents()
         case .computerIcon:
             let pinned = try pinProject()
             // Check the existing computer row even before it moves into the new Places section.
@@ -166,6 +167,34 @@ extension Checks {
             try checkPlacesTrash(confirm: scenario == .undoTrash)
         }
         print("PASS · " + scenario.rawValue)
+    }
+
+    private func checkNetworkContents() throws {
+        let system = explorer.mountedVolumes
+        defer { explorer.mountedVolumes = system; view.rebuildTree() }
+        for mounted in [false, true] {
+            explorer.mountedVolumes = { mounted ? [SidebarVolume(url: self.target, name: "Тестовый сетевой том", local: false)] : [] }
+            view.rebuildTree()
+            let places = try section("Места")
+            try expect(places.children?.contains { $0.title == "Google Drive" || $0.title == "iCloud Drive" } == false,
+                       "фиктивный облачный провайдер на чистом стенде")
+            let network = try member("Сеть", of: places)
+            view.tree.open(network)
+            try expect(view.tree.isItemExpanded(network) && network.children?.count == 1, "открытие списка сетевых томов")
+            if mounted {
+                let item = try member("Тестовый сетевой том", of: network)
+                _ = try rowIcon(item)
+                view.tree.open(item)
+                try wait("файл на подключённом сетевом томе") {
+                    view.tab.location.path == target.path && view.tab.loaded && view.tab.items.contains { $0.name == "Договор.txt" }
+                }
+            } else {
+                let empty = try member("Нет подключённых сетевых томов", of: network)
+                try expect(empty.url == nil && view.tree.row(forItem: empty) >= 0, "пустая Сеть")
+            }
+            if view.tree.isItemExpanded(network) { view.tree.collapseItem(network) }
+        }
+        print("PASS · empty provider profile, empty Network, injected mounted network volume, its icon and exact navigation")
     }
 
     private func checkPlacesTrash(confirm: Bool) throws {
