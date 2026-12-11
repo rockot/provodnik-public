@@ -47,8 +47,8 @@ extension Checks {
             try top(fromFile)?.submenu?.item(withTitle: title)
         }
         func actions(_ fromFile: Bool) throws -> [String] {
-            let management = ["Другое приложение…", "Закрепить приложение…", "Снять закрепление"]
-            return try top(fromFile)?.submenu?.items.filter { !$0.isSeparatorItem && !management.contains($0.title) }.map(\.title) ?? []
+            let management = ["Другое приложение…", "Закрепить приложение…"]
+            return try top(fromFile)?.submenu?.items.filter { !$0.isSeparatorItem && !management.contains($0.title) && !$0.title.hasPrefix("Открепить ") }.map(\.title) ?? []
         }
         func assertCall(_ index: Int, app: URL, files: [URL], _ label: String) throws {
             let actual = calls.indices.contains(index) ? calls[index] : nil

@@ -152,7 +152,7 @@ extension Checks {
             try selectFiles([3])
             try expectNoQuick("one unsupported file")
             for fromFile in [false, true] {
-                try expect(management("Снять закрепление", fromFile: fromFile)?.isEnabled == true,
+                try expect(management("Открепить " + DocumentApplications.title(editorB), fromFile: fromFile)?.isEnabled == true,
                            "a regular PDF still allows unpinning the incompatible editor")
             }
             try select([])
@@ -222,8 +222,8 @@ extension Checks {
             try fm.removeItem(at: editorB)
             try tryStaleItem(stale)
             try expectNoQuick("an uninstalled editor")
-            try dispatchContextItem(management("Снять закрепление", fromFile: true))
-            try expect(management("Снять закрепление", fromFile: true)?.isEnabled != true, "removed editor can be unpinned")
+            try dispatchContextItem(management("Открепить " + DocumentApplications.title(editorB), fromFile: true))
+            try expect(management("Открепить " + DocumentApplications.title(editorB), fromFile: true)?.isEnabled != true, "removed editor can be unpinned")
             try fm.moveItem(at: movedEditor, to: editorB)
             try expectNoQuick("a restored editor after unpinning", absent: true)
             try expect(launches.isEmpty, "removed editor never launches or falls back")
@@ -236,7 +236,7 @@ extension Checks {
             try expect(restored?.isEnabled == true, "PIN-07 restored quick command, editor=\(explorer.pinnedEditor.url?.path ?? "nil"), expected=\(editorB.path)" + debugState())
             try dispatchContextItem(restored)
             try requireLaunch(1, indexes: [0])
-            try dispatchContextItem(management("Снять закрепление", fromFile: true))
+            try dispatchContextItem(management("Открепить " + DocumentApplications.title(editorB), fromFile: true))
             try expectNoQuick("a removed pin", absent: true)
             try expect(launches.count == 1, "unpinning does not launch")
             try expect(explorer.defaults.synchronize(), "flush cleared pin before the third process")
@@ -259,7 +259,7 @@ extension Checks {
             try wait("failed launch identifies editor and source") {
                 message.contains(DocumentApplications.title(editorA)) && message.contains(files[0].path) && message.contains(detail)
             }
-            try dispatchContextItem(management("Снять закрепление", fromFile: false))
+            try dispatchContextItem(management("Открепить " + DocumentApplications.title(editorA), fromFile: false))
             try expect(quick(editorA, fromFile: true)?.isEnabled != true, "context menu unpins the replacement")
             try expect(launches.count == 1 && explorer.defaults.string(forKey: sharingKey) == sharingPath,
                        "no fallback and no changes to the Telegram sharing pin")

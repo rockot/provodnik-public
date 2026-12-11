@@ -22,7 +22,9 @@ final class ExplorerTable: NSTableView {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        context(row(at: convert(event.locationInWindow, from: nil)))
+        let menu = context(row(at: convert(event.locationInWindow, from: nil)))
+        (menu as? AdvancedMenu)?.setOption(event.modifierFlags.contains(.option))
+        return menu
     }
 }
 
@@ -57,7 +59,9 @@ final class ExplorerTree: NSOutlineView {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        context(row(at: convert(event.locationInWindow, from: nil)))
+        let menu = context(row(at: convert(event.locationInWindow, from: nil)))
+        (menu as? AdvancedMenu)?.setOption(event.modifierFlags.contains(.option))
+        return menu
     }
 
     override func rightMouseDown(with event: NSEvent) { showContext(event) }
@@ -119,11 +123,11 @@ private final class ExplorerTableHeader: NSTableHeaderView {
 }
 
 private final class WindowMenuAction {
-    let command: Command
+    let command: Command?
     let enabled: () -> Bool
     let perform: () -> Void
 
-    init(_ command: Command, enabled: @escaping () -> Bool, perform: @escaping () -> Void) {
+    init(_ command: Command?, enabled: @escaping () -> Bool, perform: @escaping () -> Void) {
         self.command = command
         self.enabled = enabled
         self.perform = perform
@@ -935,7 +939,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         }
         if index < 0 { table.deselectAll(nil) }
         window?.makeFirstResponder(table)
-        let menu = NSMenu()
+        let menu = AdvancedMenu()
         let commands: [Command] = index < 0 ? [.newFolder, .newFile, .paste, .refresh, .pin] :
             [.open, .quickLook, .cut, .copy, .copyPath, .paste, .rename, .duplicate, .trash, .delete, .pin]
         for command in commands { menu.addItem(windowMenuItem(command)) }
@@ -996,6 +1000,9 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
                 self?.showProperties(propertyURLs)
             }))
         }
+        if index >= 0 || tab.query.isEmpty {
+            addAdvancedActions(to: menu, urls: index >= 0 ? selected : [tab.location], scope: index >= 0 ? .list : .background)
+        }
         return menu
     }
 
@@ -1017,6 +1024,14 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         item.representedObject = WindowMenuAction(command, enabled: allowed ?? { [weak self] in
             self?.enabled(command) ?? false
         }, perform: action ?? { [weak self] in self?.perform(command) })
+        item.isEnabled = validateMenuItem(item)
+        return item
+    }
+
+    func advancedItem(_ title: String, enabled: @escaping () -> Bool, action: @escaping () -> Void) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(menuAction(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = WindowMenuAction(nil, enabled: enabled, perform: action)
         item.isEnabled = validateMenuItem(item)
         return item
     }
@@ -1073,7 +1088,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
                 let unpin = windowMenuItem(.openWith, enabled: { [weak self] in self?.explorer.pinnedEditor.url == editor }) { [weak self] in
                     self?.explorer.pinnedEditor.set(nil)
                 }
-                unpin.title = "Снять закрепление"
+                unpin.title = "Открепить " + DocumentApplications.title(editor)
                 submenu.addItem(unpin)
             }
         }
@@ -1690,7 +1705,7 @@ extension BrowserWindow {
 
     func treeContext(_ row: Int) -> NSMenu? {
         guard row >= 0, let node = tree.item(atRow: row) as? TreeNode, let url = node.url else { return nil }
-        let menu = NSMenu()
+        let menu = AdvancedMenu()
         let available = node.kind != .missing && availableDirectory(url)
         let deletionTarget = node.kind == .folder ? try? FileOperations.deletionTarget(url) : nil
         let commands: [Command]
@@ -1714,6 +1729,7 @@ extension BrowserWindow {
         }
         if available, let paste = pasteIntoFolderItem(url) { menu.insertItem(paste, at: 2) }
         if available {
+            addAdvancedActions(to: menu, urls: [url], scope: .tree)
             menu.addItem(shareMenuItem(for: [url]))
             menu.addItem(windowMenuItem(.properties, enabled: { true }, action: { [weak self] in self?.showProperties([url]) }))
         }
@@ -2285,7 +2301,7 @@ extension BrowserWindow {
         alert.beginSheetModal(for: window, completionHandler: completion)
     }
 
-    private func showError(_ error: Error) {
+    func showError(_ error: Error) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Не удалось завершить действие"
