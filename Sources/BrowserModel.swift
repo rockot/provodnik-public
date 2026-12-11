@@ -22,6 +22,16 @@ struct Entry: Equatable {
             (UTType(filenameExtension: url.pathExtension)?.localizedDescription ?? "Файл")
     }
 
+    init(trashURL: URL, folder: Bool, date: Date?, size: Int64) {
+        self.url = trashURL
+        self.name = trashURL.lastPathComponent
+        self.folder = folder
+        self.symbolic = false
+        self.date = date
+        self.size = size
+        self.kind = folder ? "Папка" : (UTType(filenameExtension: trashURL.pathExtension)?.localizedDescription ?? "Файл")
+    }
+
     static let keys: Set<URLResourceKey> = [
         .isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .contentModificationDateKey, .fileSizeKey
     ]

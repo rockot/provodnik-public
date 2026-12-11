@@ -534,8 +534,8 @@ final class PackageSmoke {
         else { throw Failure("Packaged Undo didn't remove only the created ZIP") }
     }
 
-    func wait(_ label: String, until condition: () -> Bool) throws {
-        let deadline = Date().addingTimeInterval(8)
+    func wait(_ label: String, timeout: TimeInterval = 8, until condition: () -> Bool) throws {
+        let deadline = Date().addingTimeInterval(timeout)
         while !condition() {
             guard Date() < deadline else { throw Failure("Timed out: " + label) }
             RunLoop.current.run(until: Date().addingTimeInterval(0.02))

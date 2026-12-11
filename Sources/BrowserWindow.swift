@@ -326,7 +326,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
 
     func start() { renderTabs(); rebuildTree(); displayLocation() }
     func persist() {
-        explorer.defaults.set(tabs.map { $0.location.path }, forKey: "tabs")
+        explorer.defaults.set(tabs.map { FinderTrash.contains($0.location) ? $0.location.absoluteString : $0.location.path }, forKey: "tabs")
         explorer.defaults.set(active, forKey: "activeTab")
     }
 
@@ -559,9 +559,10 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
                 tabViews[id] = view
                 tabBar.insertArrangedSubview(view, at: index)
             }
-            let name = item.location.lastPathComponent.isEmpty ? item.location.path : item.location.lastPathComponent
+            let name = FinderTrash.contains(item.location) ? FinderTrash.title(item.location) :
+                (item.location.lastPathComponent.isEmpty ? item.location.path : item.location.lastPathComponent)
             view.button.title = name
-            view.button.toolTip = item.location.path
+            view.button.toolTip = FinderTrash.contains(item.location) ? FinderTrash.address(item.location) : item.location.path
             view.button.setAccessibilityIdentifier("tab-\(index)")
             view.closeButton.setAccessibilityLabel("Закрыть вкладку «\(name)»")
         }
@@ -699,16 +700,18 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     }
 
     func navigate(_ location: URL, selecting selection: URL? = nil) {
-        let location = location.resolvingSymlinksInPath().standardizedFileURL
-        guard explorer.permits(location) else {
-            notice.stringValue = "Откройте доступ к «\(location.path)»."
-            folderButton.isHidden = false
-            return
-        }
-        var folder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: location.path, isDirectory: &folder), folder.boolValue else {
-            notice.stringValue = "Папка недоступна: \(location.path)"
-            return
+        let location = FinderTrash.contains(location) ? location : location.resolvingSymlinksInPath().standardizedFileURL
+        if !FinderTrash.contains(location) {
+            guard explorer.permits(location) else {
+                notice.stringValue = "Откройте доступ к «\(location.path)»."
+                folderButton.isHidden = false
+                return
+            }
+            var folder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: location.path, isDirectory: &folder), folder.boolValue else {
+                notice.stringValue = "Папка недоступна: \(location.path)"
+                return
+            }
         }
         tab.visit(location)
         if let selection { tab.selected = [selectionKey(selection)] }
@@ -720,9 +723,10 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     private func displayLocation() {
         path.isHidden = true
         crumbs.isHidden = false
-        path.stringValue = tab.location.path
+        path.stringValue = FinderTrash.contains(tab.location) ? FinderTrash.address(tab.location) : tab.location.path
         search.stringValue = tab.query
-        search.placeholderString = "Поиск в «\(tab.location.lastPathComponent)»"
+        let title = FinderTrash.contains(tab.location) ? FinderTrash.title(tab.location) : tab.location.lastPathComponent
+        search.placeholderString = "Поиск в «\(title)»"
         updateCrumbs()
         applyTable(restoreScroll: true)
         followTree()
@@ -734,6 +738,19 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
 
     private func updateCrumbs() {
         for child in crumbs.arrangedSubviews { crumbs.removeArrangedSubview(child); child.removeFromSuperview() }
+        if FinderTrash.contains(tab.location) {
+            var trail = [tab.location]
+            while let child = trail.last, child != FinderTrash.root { trail.append(FinderTrash.parent(of: child)) }
+            for url in trail.reversed() {
+                if url != FinderTrash.root { crumbs.addArrangedSubview(NSTextField(labelWithString: "›")) }
+                let button = NSButton(title: FinderTrash.title(url), target: self, action: #selector(goCrumb(_:)))
+                button.identifier = NSUserInterfaceItemIdentifier(url.absoluteString)
+                button.toolTip = FinderTrash.address(url)
+                button.isBordered = false
+                crumbs.addArrangedSubview(button)
+            }
+            return
+        }
         let root = explorer.access.root(for: tab.location) ?? explorer.testRoot ?? tab.location
         let components = tab.location.pathComponents
         let start = min(root.pathComponents.count - 1, components.count - 1)
@@ -753,10 +770,13 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     }
 
     @objc private func goCrumb(_ sender: NSButton) {
-        if let id = sender.identifier?.rawValue { navigate(URL(fileURLWithPath: id)) }
+        guard let id = sender.identifier?.rawValue else { return }
+        if let url = URL(string: id), FinderTrash.contains(url) { navigate(url) }
+        else { navigate(URL(fileURLWithPath: id)) }
     }
 
     private func watch(_ subject: BrowserTab) {
+        guard subject.location.isFileURL else { subject.monitor = nil; return }
         subject.monitor = DirectoryMonitor(subject.location) { [weak self, weak subject] in
             guard let self, let subject else { return }
             self.scheduleRead(subject)
@@ -786,10 +806,12 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         let url = subject.location
         let query = subject.query
         let hidden = explorer.hidden
-        let permitted = explorer.permits(url)
+        let trash = FinderTrash.contains(url)
+        let permitted = trash || explorer.permits(url)
         if !subject.loaded && tab === subject { notice.stringValue = permitted ? "Чтение папки…" : "Выберите папку для доступа" }
         readers.async { [weak self, weak subject] in
             let fetched = Result { () -> [Entry] in
+                if trash { return try FinderTrash.contents(url, query: query, hidden: hidden, token: token) }
                 guard permitted else { throw OperationError.invalid(url) }
                 return try Entry.contents(url, query: query, hidden: hidden, cancelled: { (try? token.check()) == nil })
             }
@@ -816,7 +838,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
                         subject.failure != nil {
                         self.notice.stringValue = subject.failure ?? ""
                     }
-                    self.folderButton.isHidden = subject.failure == nil
+                    self.folderButton.isHidden = trash || subject.failure == nil
                     self.followTree()
                 }
             }
@@ -824,6 +846,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     }
 
     private func selectionKey(_ item: URL) -> String {
+        if FinderTrash.contains(item) { return item.absoluteString }
         let parent = item.deletingLastPathComponent().resolvingSymlinksInPath()
         let directory = parent.withUnsafeFileSystemRepresentation { path -> String in
             guard let path, let resolved = realpath(path, nil) else { return parent.path }
@@ -893,7 +916,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         switch key {
         case "date": label = NSTextField(labelWithString: entry.date.map { dates.string(from: $0) } ?? "—")
         case "size":
-            label = NSTextField(labelWithString: entry.folder ? "—" : entry.size < 1024 ?
+            label = NSTextField(labelWithString: entry.folder || entry.size < 0 ? "—" : entry.size < 1024 ?
                                 "\(entry.size) Б" : ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file))
             label.alignment = .right
         default: label = NSTextField(labelWithString: entry.kind)
@@ -940,6 +963,13 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         }
         if index < 0 { table.deselectAll(nil) }
         window?.makeFirstResponder(table)
+        if FinderTrash.contains(tab.location) {
+            let menu = NSMenu()
+            if index >= 0 { menu.addItem(windowMenuItem(.open)) }
+            menu.addItem(windowMenuItem(.refresh))
+            menu.addItem(windowMenuItem(.undo))
+            return menu
+        }
         let menu = AdvancedMenu()
         let commands: [Command] = index < 0 ? [.newFolder, .newFile, .paste, .refresh, .pin] :
             [.open, .quickLook, .cut, .copy, .copyPath, .paste, .rename, .duplicate, .trash, .delete, .pin]
@@ -1589,7 +1619,12 @@ extension BrowserWindow {
             if node.group || tab.expanded.contains(node.key) {
                 tree.expandItem(node)
             }
-            if let url = node.url, explorer.permits(url) {
+            if FinderTrash.contains(tab.location) {
+                if node.kind == .trash, !keepFocusedSelection {
+                    let row = tree.row(forItem: node)
+                    if row >= 0 { tree.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false) }
+                }
+            } else if let url = node.url, explorer.permits(url) {
                 if url.path == tab.location.path {
                     let row = tree.row(forItem: node)
                     if row >= 0, !keepFocusedSelection {
@@ -1685,35 +1720,13 @@ extension BrowserWindow {
         if node.kind == .network || node.kind == .computer {
             if tree.isItemExpanded(node) { tree.collapseItem(node) } else { tree.expandItem(node) }
         } else if node.kind == .trash {
-            openFinderTrash()
+            navigate(FinderTrash.root)
         } else if node.kind == .missing { chooseAccess() }
         else if let url = node.url {
             if !explorer.permits(url) { presentAccessPanel(startingAt: url); return }
             navigate(url)
             window?.makeFirstResponder(tree)
         }
-    }
-
-    private func openFinderTrash() {
-        let script = NSAppleScript(source: """
-            tell application id "com.apple.finder"
-                open trash
-                activate
-            end tell
-            """)
-        var details: NSDictionary?
-        if let script {
-            script.executeAndReturnError(&details)
-            if details == nil { return }
-        }
-        let code = (details?[NSAppleScript.errorNumber] as? NSNumber)?.intValue ?? -1
-        let message: String
-        if code == Int(errAEEventNotPermitted) {
-            message = "Чтобы открыть Корзину, разрешите «Проводнику» управлять Finder в Системных настройках → Конфиденциальность и безопасность → Автоматизация."
-        } else {
-            message = details?[NSAppleScript.errorMessage] as? String ?? "Не удалось открыть Корзину в Finder."
-        }
-        showError(NSError(domain: NSOSStatusErrorDomain, code: code, userInfo: [NSLocalizedDescriptionKey: message]))
     }
 
     private func availableDirectory(_ url: URL) -> Bool {
@@ -1840,7 +1853,7 @@ extension BrowserWindow {
     func focusPath() {
         crumbs.isHidden = true
         path.isHidden = false
-        path.stringValue = tab.location.path
+        path.stringValue = FinderTrash.contains(tab.location) ? FinderTrash.address(tab.location) : tab.location.path
         window?.makeFirstResponder(path)
         (path.currentEditor() as? NSTextView)?.allowsUndo = true
         path.currentEditor()?.selectAll(nil)
@@ -1848,6 +1861,8 @@ extension BrowserWindow {
 
     @objc func commitPath() {
         let value = path.stringValue
+        if value == "Корзина" { navigate(FinderTrash.root); return }
+        if FinderTrash.contains(tab.location), value == FinderTrash.address(tab.location) { displayLocation(); return }
         let expanded = (value as NSString).expandingTildeInPath
         let requested = expanded.hasPrefix("/") ? URL(fileURLWithPath: expanded) :
             tab.location.appendingPathComponent(expanded)
@@ -2076,7 +2091,7 @@ extension BrowserWindow {
     func relocateDeletedTabs(_ directories: [URL]) {
         guard !directories.isEmpty else { return }
         var movedActive = false
-        for subject in tabs {
+        for subject in tabs where subject.location.isFileURL {
             let path = subject.location.path
             let original = directories.first { path == $0.path || path.hasPrefix($0.path + "/") }
             guard let original, !availableDirectory(subject.location) else { continue }
@@ -2118,6 +2133,16 @@ extension BrowserWindow {
             if command == .selectAll { return !editor.string.isEmpty }
             if command == .paste { return NSPasteboard.general.string(forType: .string) != nil }
             if command == .trash || command == .delete { return false }
+        }
+        if FinderTrash.contains(tab.location) {
+            switch command {
+            case .open: return selected.count == 1 && tab.items.contains { $0.url == selected.first && $0.folder }
+            case .up: return tab.location != FinderTrash.root
+            case .openInNewTab, .newFolder, .newFile, .paste, .movePaste, .pin, .duplicate,
+                 .rename, .copy, .cut, .copyPath, .quickLook, .properties, .createZIP, .addToZIP,
+                 .extractZIP, .groupInFolder, .openWith, .share, .revealLocation: return false
+            default: break
+            }
         }
         switch command {
         case .back: return tab.cursor > 0
@@ -2226,7 +2251,9 @@ extension BrowserWindow {
         case .deselect: table.deselectAll(nil)
         case .back: if tab.historyStep(-1) { displayLocation(); renderTabs(); persist() }
         case .forward: if tab.historyStep(1) { displayLocation(); renderTabs(); persist() }
-        case .up: let child = tab.location; navigate(child.deletingLastPathComponent(), selecting: child)
+        case .up:
+            let child = tab.location
+            navigate(FinderTrash.contains(child) ? FinderTrash.parent(of: child) : child.deletingLastPathComponent(), selecting: child)
         case .address: focusPath()
         case .search:
             window?.makeFirstResponder(search)
@@ -2251,6 +2278,7 @@ extension BrowserWindow {
     @objc func openSelection() {
         guard let first = selected.first else { return }
         if let entry = tab.items.first(where: { $0.url == first }), entry.folder { navigate(first); return }
+        guard first.isFileURL else { return }
         var isDirectory: ObjCBool = false
         if first.resolvingSymlinksInPath() != first,
            FileManager.default.fileExists(atPath: first.resolvingSymlinksInPath().path, isDirectory: &isDirectory),
@@ -2492,7 +2520,7 @@ extension BrowserWindow {
     }
 
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
-        guard tab.items.indices.contains(row) else { return nil }
+        guard tab.items.indices.contains(row), tab.items[row].url.isFileURL else { return nil }
         return tab.items[row].url as NSURL
     }
 
@@ -2526,7 +2554,7 @@ extension BrowserWindow {
 
     private func folderDrop(_ sender: NSDraggingInfo, target: URL)
         -> (urls: [URL], mode: Transfer, operation: NSDragOperation)? {
-        guard !explorer.busy, availableDirectory(target), FileManager.default.isWritableFile(atPath: target.path) else {
+        guard target.isFileURL, !explorer.busy, availableDirectory(target), FileManager.default.isWritableFile(atPath: target.path) else {
             return nil
         }
         let urls = dropURLs(sender)

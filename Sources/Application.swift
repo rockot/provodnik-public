@@ -52,7 +52,10 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
             return self.route(event) ? nil : event
         }
         let saved = defaults.array(forKey: "tabs") as? [String] ?? []
-        let restore = saved.map { URL(fileURLWithPath: $0) }
+        let restore = saved.map { value in
+            if let url = URL(string: value), FinderTrash.contains(url) { return url }
+            return URL(fileURLWithPath: value)
+        }
         let primary = makeWindow(locations: restore, active: defaults.integer(forKey: "activeTab"))
         NSApp.activate(ignoringOtherApps: true)
         if access.locations.isEmpty && testRoot == nil { primary.chooseAccess() }
@@ -93,6 +96,7 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     func permits(_ url: URL) -> Bool {
+        guard url.isFileURL else { return false }
         let resolved = url.resolvingSymlinksInPath().standardizedFileURL
         if let testRoot {
             return (resolved.path == testRoot.path || resolved.path.hasPrefix(testRoot.path + "/"))
