@@ -6,7 +6,7 @@
 
 Choose the folders or volumes to grant access when you first open the app. You can add more through **Файл → Выбрать доступную папку…** (*File → Choose a folder to grant access*) or the `⋯` menu. Grant access again when setting up the app on another Mac.
 
-In candidate 0.2.7, **Быстрый доступ** (Quick Access) includes Downloads, Documents, Desktop and your pins. In **Места** (Places), click Home or a cloud provider to open its actual folder. Click **Этот компьютер** (This Computer) to expand disks and granted locations. Click **Сеть** (Network) to see mounted network volumes. macOS can ask you to select the folder for access. Each location has an icon for its role.
+In 0.2.7, **Быстрый доступ** (Quick Access) includes Downloads, Documents, Desktop and your pins. In **Места** (Places), click Home or a cloud provider to open its actual folder. Click **Этот компьютер** (This Computer) to expand disks and granted locations. Click **Сеть** (Network) to see mounted network volumes. macOS can ask you to select the folder for access. Each location has an icon for its role.
 
 Click **Корзина** (Trash) to list deleted items in the current tab. Double-click a folder to browse its contents and use Up, Back or Forward to navigate. Finder supplies the listing in the background. On the first click, allow macOS to let Проводник control Finder. To change your choice later, open System Settings → Privacy & Security → Automation, expand Проводник and toggle Finder. Dropping files on this row opens a confirmation sheet with the number of items. Escape cancels. After confirmation, press ⌘Z once to restore the entire group. Section headers and Network reject file drops. [Sidebar acceptance](iterations/0.2-10.en.md)
 
@@ -48,7 +48,7 @@ In 0.2.7, an ellipsis in a long name means it needs more space. Widen the tree o
 - **Update or extract a ZIP.** Choose **Добавить в ZIP…** to select an existing ZIP, or drop files onto a ZIP row. Choose **Извлечь всё…** for a single ZIP and confirm the suggested folder beside the archive or choose another destination. The source ZIP remains intact. A name conflict gets a numbered suffix when extracting. **Остановить** cancels extraction and removes the partial output. `⌘Z` undoes a completed archive operation. `⌘⇧Z` redoes it.
 - **Inspect properties.** Select **Свойства** or press `⌘I`. For a group, the panel shows the selection count and combined logical size. Folder size is calculated in the background, including hidden files. The app counts files without following symbolic links.
 
-## Advanced actions in candidate 0.2.6
+## Advanced actions
 
 Right-click or Control-click and open **Дополнительные команды**. Hold Option to bring applicable actions into the main context menu. Clicking a selected row targets the whole selection.
 

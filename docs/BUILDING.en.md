@@ -31,6 +31,16 @@ For 0.2-09, launch the unpacked executable with `--package-pinned-open <fresh UU
 
 For 0.2-10, run `Scripts/test-windows.sh --places` for the control and eight native cases. The default window suite includes them. For the live ZIP cases, use Launch Services to start the extracted application with `open -n -a "/absolute/path/to/Проводник.app" --args --package-places <fresh UUID>`. This creates temporary fixtures and an independent preferences domain. It reuses folder permissions previously granted to the signed application. The test exercises a folder drop, Trash confirmation, the in-tab Trash table and nested folder, navigation history, Finder window state and one grouped Undo. It then leaves the window open for the real system locations. The console records successful navigation paths. [Acceptance](iterations/0.2-10.en.md) · [Results](iterations/0.2-10-results.md)
 
+## Verify the published 0.2.7 package
+
+Download the app ZIP and `SHA256SUMS` from [release 0.2.7](https://github.com/rockot/provodnik-public/releases/tag/v0.2.7). From the repository root, set `dir` to the folder containing both files and run the following command in a macOS desktop session.
+
+```sh
+Scripts/smoke-package.sh "$dir/Provodnik-0.2.7-macOS-arm64.zip" "$dir/SHA256SUMS"
+```
+
+The Developer ID signed app reports build revision `32429d5`. Its source matches public commit `3cf964a`. [Verification record](iterations/0.2-10-name-width.md)
+
 ## Verify long names in 0.2.7
 
 Run `Scripts/test-windows.sh --0.2-05-layout` to check navigation, resizing and restoration of the saved sidebar width. The default window suite includes LAYOUT-07 through LAYOUT-10.

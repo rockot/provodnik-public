@@ -2,9 +2,9 @@
 
 [English README](../README.en.md) · [Russian project plan](../ПЛАН-РАЗВИТИЯ.md)
 
-This list covers the work remaining after the verified 0.2.2 build. The first group is items 48, 1, 8 and 9, in that order. The second group adds sidebar locations as item 49. Iteration 0.2-09 combines item 9 with items 2, 6, 28 and 50.
+**[Release 0.2.7](https://github.com/rockot/provodnik-public/releases/tag/v0.2.7)** includes file dragging, sharing, pinned applications, advanced actions, sidebar locations, in-tab Trash and the long-name layout fix. The arm64 ZIP is signed with Developer ID Application. The app has not been notarized by Apple.
 
-On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 acceptance scenarios for items 2, 6, 9, 28 and 50, all three regression suites and the ZIP smoke test. The user verified two Option press-and-release cycles in the open menus for a pair of files and a sidebar folder. As of December 14, the latest public release is 0.2.2. [Acceptance results](iterations/0.2-09-results.md) · [Public release](https://github.com/rockot/provodnik-public/releases/tag/v0.2.2)
+On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 acceptance scenarios for items 2, 6, 9, 28 and 50, all three regression suites and the ZIP smoke test. The user verified two Option press-and-release cycles in the open menus for a pair of files and a sidebar folder. [Acceptance results](iterations/0.2-09-results.md)
 
 The next proposed item is **51, macOS Services for showing a file or opening a folder in Provodnik**. [Iteration plan](iterations/0.2-11.md)
 
