@@ -12,7 +12,9 @@ Click **Корзина** (Trash) to list deleted items in the current tab. Doubl
 
 Click the arrow beside a folder to expand its branch. Click the folder name to open it. Right-click, two-finger click, or Control-click a folder for its context menu. **Открыть в новой вкладке** opens it in a background tab. Use `+` or `⌘T` to open an active tab.
 
-Drag the divider between the tree and the file table to resize the panes. Drag a column edge to resize it. Long names expand as you widen the tree or the **Имя** (Name) column. Click a heading to sort. Opening a folder shows its first row. Switching tabs restores each tab's scroll position.
+Drag the divider between the tree and the file table to resize the panes. Drag a column edge to resize it. Click a heading to sort. Opening a folder shows its first row. Switching tabs restores each tab's scroll position.
+
+In 0.2.7, an ellipsis in a long name means it needs more space. Widen the tree on the left or drag the right edge of **Имя** (Name) in the table. The visible rows expand immediately, including nested folders after you scroll. Resizing keeps your selection and current folder. [Layout checks](iterations/0.2-10-name-width.md)
 
 ## Keyboard shortcuts
 

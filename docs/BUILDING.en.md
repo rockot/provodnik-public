@@ -31,6 +31,12 @@ For 0.2-09, launch the unpacked executable with `--package-pinned-open <fresh UU
 
 For 0.2-10, run `Scripts/test-windows.sh --places` for the control and eight native cases. The default window suite includes them. For the live ZIP cases, use Launch Services to start the extracted application with `open -n -a "/absolute/path/to/Проводник.app" --args --package-places <fresh UUID>`. This creates temporary fixtures and an independent preferences domain. It reuses folder permissions previously granted to the signed application. The test exercises a folder drop, Trash confirmation, the in-tab Trash table and nested folder, navigation history, Finder window state and one grouped Undo. It then leaves the window open for the real system locations. The console records successful navigation paths. [Acceptance](iterations/0.2-10.en.md) · [Results](iterations/0.2-10-results.md)
 
+## Verify long names in 0.2.7
+
+Run `Scripts/test-windows.sh --0.2-05-layout` to check navigation, resizing and restoration of the saved sidebar width. The default window suite includes LAYOUT-07 through LAYOUT-10.
+
+For a visual check, extract the ZIP and run `./Проводник.app/Contents/MacOS/Provodnik --package-layout-minimum` from the extraction folder. Expand **Проект**, scroll to a nested folder, then widen the tree and the **Имя** column. The same names should become readable in both panes. The fixture uses temporary files and isolated preferences. [Test results](iterations/0.2-10-name-width.md)
+
 ## Build outputs
 
 `Scripts/build.sh` and `Scripts/package.sh` read `VERSION`. The output directory is `build/release-X.Y.Z/` and contains `Проводник.app`, `Provodnik-X.Y.Z-macOS-arm64.zip`, and `SHA256SUMS`. Pass the same explicit output directory to both commands to build in a separate location. To override the version, set `PROVODNIK_VERSION` for both commands.
