@@ -18,7 +18,7 @@ Provodnik is a native file manager for Apple silicon Macs running macOS 13 Ventu
 - Copy, move, rename, and group files. Confirm deletion and undo supported file operations.
 - Create ZIP archives, add files to existing ZIPs, or extract an archive into a new folder. Cancel extraction or undo the result with `⌘Z`.
 - Open **Свойства** (*Properties*) with `⌘I`. Folder sizes are calculated in the background.
-- Resize the folder tree and the table columns. The app remembers the tree width and restores scroll position when switching tabs.
+- Widen the folder tree or the Name column to reveal long names. The app remembers the tree width and restores scroll position when switching tabs.
 
 ## Contribute
 

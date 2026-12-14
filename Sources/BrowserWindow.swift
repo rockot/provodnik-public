@@ -367,6 +367,15 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         return row
     }
 
+    private func nameRow(icon: NSImageView, label: NSTextField, spacing: CGFloat) -> NSStackView {
+        label.maximumNumberOfLines = 1
+        label.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let line = row([icon, label], spacing: spacing)
+        line.distribution = .fill
+        return line
+    }
+
     private func stretch() -> NSView {
         let view = NSView()
         view.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -908,7 +917,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
                                                     entry.symbolic ? "arrow.up.right.square" : "doc", accessibilityDescription: nil) ?? NSImage())
             symbol.contentTintColor = entry.folder ? .systemOrange : .secondaryLabelColor
             symbol.widthAnchor.constraint(equalToConstant: 16).isActive = true
-            let line = self.row([symbol, label, stretch()], spacing: 8)
+            let line = nameRow(icon: symbol, label: label, spacing: 8)
             line.alphaValue = alpha(for: row)
             return line
         }
@@ -1701,7 +1710,7 @@ extension BrowserWindow {
         icon.setAccessibilityLabel(node.title)
         if image.isTemplate { icon.contentTintColor = .controlAccentColor }
         icon.widthAnchor.constraint(equalToConstant: 15).isActive = true
-        return row([icon, label, stretch()])
+        return nameRow(icon: icon, label: label, spacing: 7)
     }
 
     func outlineViewItemDidExpand(_ notification: Notification) {
