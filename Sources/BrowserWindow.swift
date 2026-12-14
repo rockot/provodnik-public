@@ -37,6 +37,11 @@ final class ExplorerTree: NSOutlineView {
     private weak var hoverTarget: TreeNode?
     private var hoverWork: DispatchWorkItem?
 
+    override func resize(withOldSuperviewSize oldSize: NSSize) {
+        super.resize(withOldSuperviewSize: oldSize)
+        if superview?.bounds.width != oldSize.width { sizeLastColumnToFit() }
+    }
+
     override func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
 
     func hover(on node: TreeNode?) {
@@ -465,8 +470,12 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
 
         let wrap = BrowserSplitView(defaults: explorer.defaults)
         let treeColumn = NSTableColumn(identifier: .init("tree"))
+        treeColumn.resizingMask = .autoresizingMask
         tree.addTableColumn(treeColumn)
         tree.outlineTableColumn = treeColumn
+        // The single column follows the viewport, including after expanding a deep branch.
+        tree.autoresizesOutlineColumn = false
+        tree.autoresizingMask = [.width]
         tree.headerView = nil
         tree.rowHeight = 24
         tree.indentationPerLevel = 14
@@ -483,6 +492,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         let treeScroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 215, height: 500))
         treeScroll.hasVerticalScroller = true
         treeScroll.documentView = tree
+        tree.sizeLastColumnToFit()
         wrap.addArrangedSubview(treeScroll)
 
         let columns: [(String, String, CGFloat)] = [
