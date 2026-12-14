@@ -27,10 +27,10 @@ extension Checks {
     func checkLayout() throws {
         try wait("initial browser window") { explorer.windows.first?.window?.isVisible == true }
         let folder = root.appendingPathComponent("00 Длинная папка")
-        let nested = folder.appendingPathComponent("00 Первая подпапка")
+        let nested = folder.appendingPathComponent("00 Организационное совещание")
         try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
         for index in 1...80 {
-            let name = String(format: "%03d Длинное имя.txt", index)
+            let name = String(format: "%03d Длинное имя документа.txt", index)
             try Data("\(index)".utf8).write(to: folder.appendingPathComponent(name))
             try Data("\(index)".utf8).write(to: nested.appendingPathComponent(name))
         }
@@ -161,6 +161,9 @@ extension Checks {
         try expect(abs(left.frame.width - 355) < 1, "LAYOUT-03 fitting width unchanged")
         print("PASS · LAYOUT-03 fitting width unchanged and clamped width restored twice")
 
+        resize(1050)
+        try checkNameWidths(folder: folder, nested: nested, move: move, resize: resize)
+        move(355)
         view.navigate(nested)
         view.perform(.newTab)
         view.activateTab(0)
@@ -172,6 +175,74 @@ extension Checks {
         resize(1050)
         move(355)
         try expect(explorer.defaults.synchronize(), "LAYOUT-04 saved width after all gestures")
+    }
+
+    private func checkNameWidths(folder: URL, nested: URL, move: (CGFloat) -> Void,
+                                 resize: (CGFloat, CGFloat) -> Void) throws {
+        let tree = view.tree
+        let table = view.table
+        func treeRow(_ url: URL) -> Int? {
+            (0..<tree.numberOfRows).first { (tree.item(atRow: $0) as? TreeNode)?.url?.path == url.path }
+        }
+        move(170)
+        try wait("LAYOUT-07 parent in tree") { treeRow(folder) != nil }
+        tree.expandItem(tree.item(atRow: treeRow(folder)!))
+        try wait("LAYOUT-07 expanded branch") { treeRow(nested) != nil }
+        let row = treeRow(nested)!
+        tree.scrollRowToVisible(row)
+        settleLayout(view)
+
+        var failures: [String] = []
+        @discardableResult
+        func checkName(_ list: NSTableView, _ index: Int, _ name: String, fits: Bool) throws -> CGFloat {
+            guard let cell = list.view(atColumn: 0, row: index, makeIfNecessary: false),
+                  let label = cell.subviews.compactMap({ $0 as? NSTextField }).first,
+                  let font = label.font else { throw NSError(domain: "Missing name field for \(name)", code: 1) }
+            let reference = NSTextField(labelWithString: name)
+            reference.font = font
+            let required = reference.fittingSize.width
+            let frame = label.convert(label.bounds, to: cell)
+            let available = cell.bounds.maxX - frame.minX
+            let measurement = "\(name) · field \(frame.width), available \(available), full name \(required)"
+            print(measurement)
+            try expect(label.stringValue == name && label.lineBreakMode == .byTruncatingMiddle,
+                       "Keep the original name and truncate the middle on overflow")
+            if (frame.width >= required) != fits || abs(frame.width - available) > 2 {
+                failures.append(measurement)
+            }
+            return required - available
+        }
+        try checkName(tree, row, nested.lastPathComponent, fits: false)
+        move(440)
+        try checkName(tree, row, nested.lastPathComponent, fits: true)
+
+        let column = table.tableColumns[0]
+        let original = column.width
+        column.width = column.minWidth
+        table.scrollColumnToVisible(0)
+        table.scrollRowToVisible(0)
+        let file = "001 Длинное имя документа.txt"
+        try select([file])
+        settleLayout(view)
+        let selected = view.selected
+        let shortfall = try checkName(table, 0, nested.lastPathComponent, fits: false)
+        try checkName(table, table.selectedRow, file, fits: false)
+        column.width += ceil(shortfall) + 2
+        settleLayout(view)
+        try checkName(table, 0, nested.lastPathComponent, fits: true)
+        column.width = 380
+        settleLayout(view)
+        try checkName(table, 0, nested.lastPathComponent, fits: true)
+        try checkName(table, table.selectedRow, file, fits: true)
+        column.width = original
+        move(215)
+        resize(725, 540)
+        try checkName(table, table.selectedRow, file, fits: false)
+        resize(1050, 650)
+        try checkName(table, table.selectedRow, file, fits: true)
+        try expect(view.selected == selected && view.tab.location.path == folder.path, "LAYOUT-09 selection and path")
+        try expect(failures.isEmpty, "LAYOUT-07–09 incorrect field widths\n" + failures.joined(separator: "\n"))
+        print("PASS · LAYOUT-07–09 names follow the sidebar, name column and window widths")
     }
 
     func checkLayoutResume() throws {
