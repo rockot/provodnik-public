@@ -290,7 +290,7 @@ extension Checks {
     private func checkNarrowLayout(folder: URL, nested: URL, resize: (CGFloat, CGFloat) -> Void,
                                    move: (CGFloat) -> Void) throws {
         for index in 1...25 {
-            let directory = folder.appendingPathComponent(String(format: "%03d Длинная дополнительная папка", index))
+            let directory = folder.appendingPathComponent(String(format: "%03d Длинное название папки", index))
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
         }
         view.navigate(folder)
@@ -318,6 +318,22 @@ extension Checks {
         let afterTree = treeScroll.contentView.bounds.origin.y
         try expect(afterTree > 0 && abs(view.tableScroll.contentView.bounds.origin.y - beforeFiles) < 1,
                    "LAYOUT-06 scrolling tree leaves table fixed")
+        let name = "025 Длинное название папки"
+        guard let index = (0..<view.tree.numberOfRows).first(where: {
+            (view.tree.item(atRow: $0) as? TreeNode)?.title == name
+        }) else { throw NSError(domain: "LAYOUT-10 missing nested folder", code: 1) }
+        move(383)
+        guard let cell = view.tree.view(atColumn: 0, row: index, makeIfNecessary: false),
+              let label = cell.subviews.compactMap({ $0 as? NSTextField }).first else {
+            throw NSError(domain: "LAYOUT-10 missing visible name", code: 1)
+        }
+        let clip = treeScroll.contentView
+        let field = label.convert(label.bounds, to: clip)
+        let gap = clip.bounds.maxX - field.maxX
+        try expect(label.stringValue == name && field.width >= NSTextField(labelWithString: name).fittingSize.width
+                   && gap >= -2 && gap < 32, "LAYOUT-10 scrolled tree \(clip.bounds), text \(field), gap \(gap)")
+        print("PASS · LAYOUT-10 scrolled tree after widening · field \(field.width), gap \(gap)")
+        move(220)
         view.table.scrollRowToVisible(view.table.numberOfRows - 1)
         try expect(abs(treeScroll.contentView.bounds.origin.y - afterTree) < 1, "LAYOUT-06 scrolling table leaves tree fixed")
         guard let row = (0..<view.tree.numberOfRows).first(where: {
