@@ -10,7 +10,7 @@ The next proposed item is **51, macOS Services for showing a file or opening a f
 
 ## Next work and acceptance
 
-On December 14, 2026, the 0.2.7 layout fix passed the native sidebar, Name column and window resizing checks. The new cases measure the width of the text field on screen, including the point where a full name just fits. [Layout regression](iterations/0.2-10-name-width.md)
+On December 14, 2026, the 0.2.7 layout fix passed the native sidebar, Name column and window resizing checks. The new cases measure the width of the text field on screen, including the point where a full name just fits. The Developer ID signed candidate (`32429d5`) passed signature and launch checks after extraction from the ZIP. [Layout regression and signed ZIP](iterations/0.2-10-name-width.md)
 
 1. **File dragging (48).** The automated acceptance and signed ZIP checks passed for the 0.2.3 candidate. The window suite covers moves within the table, both directions between the table and tree, moves between tree branches, and drops onto tabs. It also checks Undo, modifiers, name conflicts and a second volume. The physical trackpad retake remains a follow-up. [Scenarios and results](iterations/0.2-06.en.md)
 2. **Share (1).** Implemented in the local 0.2.4 candidate. Opening the macOS share picker and pinning the installed Telegram Desktop were verified from the unpacked build. On macOS, Provodnik delivers file URLs through Launch Services. A local receiver verified exact filenames and contents from the sandboxed sender. The user confirmed that sharing via Telegram works on December 4, 2026. A separate restart with the pin and changes to system extension availability remain follow-ups. [Acceptance scenarios](iterations/0.2-07.md)
