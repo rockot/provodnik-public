@@ -2,7 +2,9 @@
 
 [English README](../README.en.md) · [Russian project plan](../ПЛАН-РАЗВИТИЯ.md)
 
-**December 15, 2026 · [Screenshots for issue #1](https://github.com/rockot/provodnik-public/issues/1).** The [English](../README.en.md#provodnik-027-screenshots) and [Russian](../README.md#как-выглядит-проводник-027) READMEs show five screenshots of [Provodnik 0.2.7](https://github.com/rockot/provodnik-public/releases/tag/v0.2.7) with fictional data. All five passed visual, text and metadata checks. The demo sets the batch rename preview width. Verify that layout separately in the signed app.
+**December 15, 2026 · Batch rename preview verified locally (item 28).** In build `433467f`, the pattern field and both filename columns remain visible when the pattern changes or a validation error appears. RENAME-01–06, three regression suites and the local ZIP checks passed. The extracted app renamed a file and a folder, then undid and repeated the operation. The fix is pending release. [Measurements and test results in Russian](iterations/0.2-09-rename-layout.md)
+
+**December 15, 2026 · [Screenshots for issue #1](https://github.com/rockot/provodnik-public/issues/1).** The [English](../README.en.md#provodnik-027-screenshots) and [Russian](../README.md#как-выглядит-проводник-027) READMEs show five screenshots of [Provodnik 0.2.7](https://github.com/rockot/provodnik-public/releases/tag/v0.2.7) with fictional data. All five passed visual, text and metadata checks. The demo sets the batch rename preview width. The local fix for item 28 removes the need to set the width in the demo.
 
 **[Release 0.2.7](https://github.com/rockot/provodnik-public/releases/tag/v0.2.7)** includes file dragging, sharing, pinned applications, advanced actions, sidebar locations, in-tab Trash and the long-name layout fix. The arm64 ZIP is signed with Developer ID Application. The app has not been notarized by Apple. On December 14, 2026, both public downloads matched the local files byte for byte. The extracted app passed both launch tests. [Release verification](iterations/0.2-10-name-width.md#проверка-опубликованного-релиза)
 
