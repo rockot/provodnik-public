@@ -34,14 +34,21 @@ final class PatternRenameSheet: NSObject, NSTableViewDataSource, NSTableViewDele
         let stack = NSStackView(views: [pattern, scroll, problem])
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.frame.size = NSSize(width: 460, height: 245)
+        // NSAlert sizes its accessory by frame. Give the stack a stable parent for Auto Layout.
+        let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 460, height: 245))
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        accessory.addSubview(stack)
         NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: accessory.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: accessory.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: accessory.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: accessory.bottomAnchor),
             pattern.widthAnchor.constraint(equalTo: stack.widthAnchor),
             scroll.widthAnchor.constraint(equalTo: stack.widthAnchor),
             problem.widthAnchor.constraint(equalTo: stack.widthAnchor),
             scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 145)
         ])
-        alert.accessoryView = stack
+        alert.accessoryView = accessory
         let ok = alert.addButton(withTitle: "Применить")
         ok.identifier = .init("rename.apply")
         alert.addButton(withTitle: "Отмена").keyEquivalent = "\u{1b}"
