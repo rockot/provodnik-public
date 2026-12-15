@@ -76,6 +76,20 @@ extension Checks {
                 }
             }
         }
+        func checkPreviewLayout(_ sheet: NSWindow) throws {
+            sheet.contentView?.layoutSubtreeIfNeeded()
+            let edit = try field(NSTextField.self, "rename.pattern", in: sheet)
+            let table = try field(NSTableView.self, "rename.preview", in: sheet)
+            let fieldRect = edit.bounds.intersection(edit.visibleRect)
+            let visible = table.bounds.intersection(table.visibleRect)
+            let widths = (0..<table.numberOfColumns).map { visible.intersection(table.rect(ofColumn: $0)).width }
+            let frames = "field \(fieldRect), table \(visible), columns \(widths)"
+            try expect(fieldRect.width >= 400 && fieldRect.height >= 16,
+                       "Template field clipped: \(frames)")
+            try expect(widths.count == 2 && widths.allSatisfy { $0 >= 180 } &&
+                       visible.height >= 3 * table.rowHeight, "Rename preview clipped: \(frames)")
+            print("PASS · rename layout · \(frames)")
+        }
         func result(_ item: NSMenuItem, _ expected: String, _ urls: [URL]) throws {
             messages.removeAll()
             let before = try listing()
@@ -114,8 +128,11 @@ extension Checks {
             guard let sheet = view.window?.attachedSheet else { throw NSError(domain: "Missing sheet", code: 1) }
             view.testingAlert = recordAlert
             let apply = try field(NSButton.self, "rename.apply", in: sheet)
+            try wait("rename sheet visible") { sheet.isVisible }
+            try checkPreviewLayout(sheet)
             try setPattern("Отпуск-{n:3}", in: sheet)
             try wait("original/new names in actual preview") { (try? preview(sheet)) == pairs && apply.isEnabled }
+            try checkPreviewLayout(sheet)
             try expect(try listing() == original && historyBytes() == historyBefore, "preview wrote to disk or journal")
 
             switch scenario {
@@ -124,6 +141,7 @@ extension Checks {
                     for invalid in ["", "../{name}", "{unknown}", "Общее", "Занято-{n:3}"] {
                         try setPattern(invalid, in: sheet)
                         try wait("block invalid or occupied name «\(invalid)»") { !apply.isEnabled }
+                        try checkPreviewLayout(sheet)
                         try setPattern("Отпуск-{n:3}", in: sheet)
                         try wait("valid again") { apply.isEnabled }
                     }

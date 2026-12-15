@@ -85,6 +85,14 @@ extension PackageSmoke {
               let preview = views.first(where: { $0.identifier?.rawValue == "rename.preview" }) as? NSTableView,
               let apply = views.first(where: { $0.identifier?.rawValue == "rename.apply" }) as? NSButton,
               preview.numberOfRows == 2, apply.isEnabled, disk(0) else { throw Failure("Incomplete rename preview") }
+        window.attachedSheet?.contentView?.layoutSubtreeIfNeeded()
+        let field = pattern.bounds.intersection(pattern.visibleRect)
+        let table = preview.bounds.intersection(preview.visibleRect)
+        guard field.width >= 400, field.height >= 16,
+              table.height >= 2 * preview.rowHeight, preview.numberOfColumns == 2,
+              (0..<2).allSatisfy({ table.intersection(preview.rect(ofColumn: $0)).width >= 180 })
+        else { throw Failure("Clipped rename preview: \(field), \(table)") }
+        print("PASS · RENAME-06 layout · field \(field) · table \(table)")
         for row in 0..<2 {
             for col in 0..<2 {
                 guard (preview.view(atColumn: col, row: row, makeIfNecessary: true) as? NSTextField)?.stringValue == expected[row][col]
