@@ -48,4 +48,6 @@ The demo window uses a fixed preview width for the batch rename screenshot.
 
 ## Contribute
 
+To build the version shown in the screenshots, use the [v0.2.7 source code](https://github.com/rockot/provodnik-public/tree/v0.2.7).
+
 Fork the repository and open a pull request against `master`. [Contributor guide](CONTRIBUTING.md#english) · [English roadmap](docs/ROADMAP.en.md) · [MIT license](LICENSE)
