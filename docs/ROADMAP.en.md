@@ -2,7 +2,7 @@
 
 [English README](../README.en.md) · [Russian project plan](../ПЛАН-РАЗВИТИЯ.md)
 
-**December 15, 2026 · Batch rename preview verified in 0.2.8 (item 28).** In build `3e997e8`, the pattern field and both filename columns remain visible when the pattern changes or a validation error appears. RENAME-01–06, three regression suites and the local ZIP checks passed. The extracted Developer ID–signed app showed both columns, renamed a file and a folder, then undid and repeated the operation. [Measurements](iterations/0.2-09-rename-layout.md) · [0.2.8 release checks in Russian](iterations/0.2.8-release.md)
+**December 15, 2026 · [Provodnik 0.2.8 released](https://github.com/rockot/provodnik-public/releases/tag/v0.2.8) (item 28).** The pattern field and both filename columns remain visible when the pattern changes or a validation error appears. RENAME-01–06 and three regression suites passed. Both public downloads matched the local files byte for byte. The extracted Developer ID–signed app renamed a file and a folder, then undid and repeated the operation. [Release verification in Russian](iterations/0.2.8-release.md#что-проверили-после-публикации-на-github)
 
 **December 15, 2026 · [Screenshots for issue #1](https://github.com/rockot/provodnik-public/issues/1).** The [English](../README.en.md#provodnik-screenshots) and [Russian](../README.md#как-выглядит-проводник) READMEs show five screenshots of [Provodnik 0.2.7](https://github.com/rockot/provodnik-public/releases/tag/v0.2.7) with fictional data. All five passed visual, text and metadata checks. The demo sets the batch rename preview width. The fix in 0.2.8 removes the need to set the width in the demo.
 
