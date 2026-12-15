@@ -2,7 +2,9 @@
 
 [English README](../README.en.md) · [Russian project plan](../ПЛАН-РАЗВИТИЯ.md)
 
-This list covers the work remaining after the verified 0.2.2 build. Items 1 and 2 are the next proposed iteration.
+**December 15, 2026 · [Screenshots for issue #1](https://github.com/rockot/provodnik-public/issues/1).** The [English](../README.en.md#provodnik-027-screenshots) and [Russian](../README.md#как-выглядит-проводник-027) READMEs show five screenshots of [Provodnik 0.2.7](https://github.com/rockot/provodnik-public/releases/tag/v0.2.7) with fictional data. All five passed visual, text and metadata checks. The demo sets the batch rename preview width. Verify that layout separately in the signed app.
+
+The list below records the earlier 0.2.2 plan on `master`. See the [roadmap for 0.2.7](https://github.com/rockot/provodnik-public/blob/v0.2.7/docs/ROADMAP.en.md) for the status at release.
 
 ## Context menu
 

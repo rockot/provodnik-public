@@ -1,16 +1,35 @@
 # Проводник для macOS
 
-**[Скачать для macOS · ZIP 0.2.2](https://github.com/rockot/provodnik-public/releases/download/v0.2.2/Provodnik-0.2.2-macOS-arm64.zip)** · [Последний релиз](https://github.com/rockot/provodnik-public/releases/latest)
+**[Скачать для macOS · ZIP 0.2.7](https://github.com/rockot/provodnik-public/releases/download/v0.2.7/Provodnik-0.2.7-macOS-arm64.zip)** · [Последний релиз](https://github.com/rockot/provodnik-public/releases/latest)
 
 [English README](README.en.md) · [English user guide](docs/USER-GUIDE.en.md)
 
 Файловый менеджер для Apple silicon с macOS 13 Ventura или новее. В одном окне можно открыть несколько папок, переносить файлы между вкладками и отменять операции. Для повседневных команд используется Command. Например, ⌘X отмечает файлы, ⌘V переносит их в открытый каталог, ⌘Z отменяет перенос. Пробел открывает Quick Look.
 
+## Как выглядит Проводник 0.2.7
+
+В папке «Фестиваль света» открыты материалы вымышленного проекта. Нажмите на снимок, чтобы рассмотреть детали.
+
+<a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="Главное окно Проводника с тремя вкладками, деревом папок, панелью «Места» и файлами фестиваля"></a>
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>Дополнительные команды для двух файлов</strong><br><a href="docs/screenshots/context-menu.png"><img src="docs/screenshots/context-menu.png" alt="В контекстном меню при нажатии ⌥ видны команды Finder, Терминала, переименования и сравнения двух фотографий"></a></td>
+    <td width="50%" valign="top"><strong>Поиск по имени в текущей вкладке</strong><br><a href="docs/screenshots/search.png"><img src="docs/screenshots/search.png" alt="Во вкладке «Проекты» найдены 11 файлов со словом «Афиша», две соседние вкладки остались открыты"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><strong>Переименование пяти фотографий по шаблону</strong><br><a href="docs/screenshots/rename.png"><img src="docs/screenshots/rename.png" alt="Предпросмотр новых имён с нумерацией от 001 до 005 и сохранением расширения .jpg"></a></td>
+    <td width="50%" valign="top"><strong>Содержимое Корзины в текущей вкладке</strong><br><a href="docs/screenshots/trash.png"><img src="docs/screenshots/trash.png" alt="Слева выбрана «Корзина», справа видны удалённые папки и файлы вымышленного проекта"></a></td>
+  </tr>
+</table>
+
+На снимке переименования ширина панели предпросмотра задана в демонстрационном окне.
+
 ## Установка
 
-Ссылка вверху сразу скачивает ZIP приложения. Распакуйте его и перетащите «Проводник.app» в «Программы». Если macOS запросит подтверждение первого запуска, следуйте инструкции Apple. [Как открыть приложение на Mac](https://support.apple.com/en-us/102445)
+Скачайте ZIP по ссылке вверху, распакуйте его и перетащите «Проводник.app» в «Программы». Приложение подписано Developer ID Application. Нотарификация Apple не проводилась. Если macOS запросит подтверждение первого запуска, следуйте инструкции Apple. [Как открыть приложение на Mac](https://support.apple.com/en-us/102445)
 
-Контрольную сумму можно проверить командой `shasum -a 256 -c SHA256SUMS` в папке с ZIP и файлом контрольной суммы. [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.2/SHA256SUMS)
+Контрольную сумму можно проверить командой `shasum -a 256 -c SHA256SUMS` в папке с ZIP и файлом контрольной суммы. [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.7/SHA256SUMS)
 
 В первом диалоге выберите папки или внешние тома, с которыми будете работать. Добавить каталоги позже можно через «Файл → Выбрать доступную папку…». В сборке 0.2.0 эта команда также есть в меню `⋯`. Настройки и разрешения хранятся в профиле текущего пользователя.
 
@@ -44,6 +63,8 @@
 [Приёмка 0.2-05](docs/iterations/0.2-05-results.md)
 
 ## Сборка и приёмка
+
+Чтобы собрать показанную на снимках версию, используйте [исходники по тегу v0.2.7](https://github.com/rockot/provodnik-public/tree/v0.2.7).
 
 Нужны Mac с Apple silicon, инструменты командной строки Xcode со Swift 5.9 или новее и Python 3.11+ для стенда. Из чистого checkout выполните:
 
