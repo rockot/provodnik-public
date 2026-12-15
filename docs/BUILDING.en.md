@@ -31,15 +31,27 @@ For 0.2-09, launch the unpacked executable with `--package-pinned-open <fresh UU
 
 For 0.2-10, run `Scripts/test-windows.sh --places` for the control and eight native cases. The default window suite includes them. For the live ZIP cases, use Launch Services to start the extracted application with `open -n -a "/absolute/path/to/Проводник.app" --args --package-places <fresh UUID>`. This creates temporary fixtures and an independent preferences domain. It reuses folder permissions previously granted to the signed application. The test exercises a folder drop, Trash confirmation, the in-tab Trash table and nested folder, navigation history, Finder window state and one grouped Undo. It then leaves the window open for the real system locations. The console records successful navigation paths. [Acceptance](iterations/0.2-10.en.md) · [Results](iterations/0.2-10-results.md)
 
-## Verify the published 0.2.7 package
+## Verify the published 0.2.8 package
 
-Download the app ZIP and `SHA256SUMS` from [release 0.2.7](https://github.com/rockot/provodnik-public/releases/tag/v0.2.7). From the repository root, set `dir` to the folder containing both files and run the following command in a macOS desktop session.
+Download the app ZIP and `SHA256SUMS` from [release 0.2.8](https://github.com/rockot/provodnik-public/releases/tag/v0.2.8). From the repository root, set `dir` to the folder containing both files and run the following command in a macOS desktop session.
 
 ```sh
-Scripts/smoke-package.sh "$dir/Provodnik-0.2.7-macOS-arm64.zip" "$dir/SHA256SUMS"
+Scripts/smoke-package.sh "$dir/Provodnik-0.2.8-macOS-arm64.zip" "$dir/SHA256SUMS"
 ```
 
-The Developer ID signed app reports build revision `32429d5`. Its source matches public commit `3cf964a`. [Verification record](iterations/0.2-10-name-width.md)
+The Developer ID signed app reports revision `3e997e8` and version `0.2.8`. The app has not been notarized. [Source for the signed app](https://github.com/rockot/provodnik-public/commit/3e997e8a7ba582fccc47c8cee676201e3438bffc) · [Release verification in Russian](iterations/0.2.8-release.md)
+
+## How to check the batch rename preview in 0.2.8
+
+Run `Scripts/test-windows.sh --advanced-menu` for RENAME-01 through RENAME-05. The tests measure the visible field and column widths and exercise invalid patterns, name collisions, rollback, undo and redo. To run RENAME-06 and COMPARE-05 from a fresh extraction, use the following commands.
+
+```sh
+tmp=$(mktemp -d)
+ditto -x -k "$dir/Provodnik-0.2.8-macOS-arm64.zip" "$tmp"
+"$tmp/Проводник.app/Contents/MacOS/Provodnik" --package-pinned-open "$(uuidgen)" --advanced-fixture
+```
+
+Look for `PASS · RENAME-06 layout`, `PASS · RENAME-06` and `PASS · COMPARE-05`. Once the app prints `READY`, quit the test window with ⌘Q. The checks use a separate profile and temporary files.
 
 ## Verify long names in 0.2.7
 

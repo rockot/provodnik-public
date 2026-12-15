@@ -6,7 +6,7 @@
 
 Choose the folders or volumes to grant access when you first open the app. You can add more through **Файл → Выбрать доступную папку…** (*File → Choose a folder to grant access*) or the `⋯` menu. Grant access again when setting up the app on another Mac.
 
-In 0.2.7, **Быстрый доступ** (Quick Access) includes Downloads, Documents, Desktop and your pins. In **Места** (Places), click Home or a cloud provider to open its actual folder. Click **Этот компьютер** (This Computer) to expand disks and granted locations. Click **Сеть** (Network) to see mounted network volumes. macOS can ask you to select the folder for access. Each location has an icon for its role.
+**Быстрый доступ** (Quick Access) includes Downloads, Documents, Desktop and your pins. In **Места** (Places), click Home or a cloud provider to open its actual folder. Click **Этот компьютер** (This Computer) to expand disks and granted locations. Click **Сеть** (Network) to see mounted network volumes. macOS can ask you to select the folder for access. Each location has an icon for its role.
 
 Click **Корзина** (Trash) to list deleted items in the current tab. Double-click a folder to browse its contents and use Up, Back or Forward to navigate. Finder supplies the listing in the background. On the first click, allow macOS to let Проводник control Finder. To change your choice later, open System Settings → Privacy & Security → Automation, expand Проводник and toggle Finder. Dropping files on this row opens a confirmation sheet with the number of items. Escape cancels. After confirmation, press ⌘Z once to restore the entire group. Section headers and Network reject file drops. [Sidebar acceptance](iterations/0.2-10.en.md)
 
@@ -14,7 +14,7 @@ Click the arrow beside a folder to expand its branch. Click the folder name to o
 
 Drag the divider between the tree and the file table to resize the panes. Drag a column edge to resize it. Click a heading to sort. Opening a folder shows its first row. Switching tabs restores each tab's scroll position.
 
-In 0.2.7, an ellipsis in a long name means it needs more space. Widen the tree on the left or drag the right edge of **Имя** (Name) in the table. The visible rows expand immediately, including nested folders after you scroll. Resizing keeps your selection and current folder. [Layout checks](iterations/0.2-10-name-width.md)
+An ellipsis in a long name means it needs more space. Widen the tree on the left or drag the right edge of **Имя** (Name) in the table. The visible rows expand immediately, including nested folders after you scroll. Resizing keeps your selection and current folder. [Layout checks](iterations/0.2-10-name-width.md)
 
 ## Keyboard shortcuts
 
@@ -54,5 +54,5 @@ Right-click or Control-click and open **Дополнительные коман�
 
 - **Показать в Finder** selects the original items, grouped by parent folder.
 - **Открыть в Терминале** opens one Terminal session for a folder, the common parent of selected files, or the current folder when invoked on the list background.
-- **Переименовать по шаблону…** previews a batch rename. Use `{name}` for the original stem, `{n}` for the row number, and `{n:3}` for a three-digit number. Files keep their last extension. Apply the preview, or press Esc to cancel. Command-Z and Shift-Command-Z undo and redo the group.
+- **Переименовать по шаблону…** (Rename by Pattern) works with two or more files or folders. Compare **Исходное имя** (Original name) with **Новое имя** (New name) as you type. Use `{name}` for the original stem, `{n}` for the row number and `{n:3}` for three digits. For example, `Photo-{n:3}` turns the first JPG into `Photo-001.JPG`. Files keep their last extension. If a name is taken or a pattern is invalid, the original names and the warning stay visible. Correct the pattern, then click **Применить** (Apply), or press Esc to cancel. ⌘Z undoes the entire group and ⇧⌘Z repeats it.
 - **Сравнить содержимое файлов** compares two regular files in the background. The result identifies both paths, including for search results with identical names.
