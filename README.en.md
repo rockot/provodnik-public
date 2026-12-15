@@ -6,6 +6,25 @@
 
 Provodnik is a native file manager for Apple silicon Macs running macOS 13 Ventura or later. It has a Windows Explorer–inspired layout with a folder tree, a sortable file table, and tabs. The app interface is in Russian. The English guide includes the menu labels you will see in the app.
 
+## Provodnik 0.2.7 screenshots
+
+The sample project is a fictional Festival of Lights. Click any screenshot to view it at full size.
+
+<a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="The main Provodnik window with three tabs, a folder tree, Places and the festival files"></a>
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>Extra commands for two selected files</strong><br><a href="docs/screenshots/context-menu.png"><img src="docs/screenshots/context-menu.png" alt="Holding Option shows commands to reveal files in Finder, open Terminal, rename files and compare their contents"></a></td>
+    <td width="50%" valign="top"><strong>File search in the active tab</strong><br><a href="docs/screenshots/search.png"><img src="docs/screenshots/search.png" alt="The Projects tab shows 11 filenames containing Афиша (poster) while two other tabs stay open"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><strong>Batch renaming for five photos</strong><br><a href="docs/screenshots/rename.png"><img src="docs/screenshots/rename.png" alt="A preview of five new filenames numbered 001 to 005 with the .jpg extension preserved"></a></td>
+    <td width="50%" valign="top"><strong>Trash contents in the active tab</strong><br><a href="docs/screenshots/trash.png"><img src="docs/screenshots/trash.png" alt="Trash is selected in the sidebar and the right pane lists deleted folders and files from the sample project"></a></td>
+  </tr>
+</table>
+
+The demo window uses a fixed preview width for the batch rename screenshot.
+
 ## What’s new in 0.2.7
 
 [Release notes](https://github.com/rockot/provodnik-public/releases/tag/v0.2.7) · [Build and test](docs/BUILDING.en.md)

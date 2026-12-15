@@ -6,6 +6,25 @@
 
 Файловый менеджер для Apple silicon с macOS 13 Ventura или новее. В одном окне можно открыть несколько папок, переносить файлы между вкладками и отменять операции. Для повседневных команд используется Command. Например, ⌘X отмечает файлы, ⌘V переносит их в открытый каталог, ⌘Z отменяет перенос. Пробел открывает Quick Look.
 
+## Как выглядит Проводник 0.2.7
+
+В папке «Фестиваль света» открыты материалы вымышленного проекта. Нажмите на снимок, чтобы рассмотреть детали.
+
+<a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="Главное окно Проводника с тремя вкладками, деревом папок, панелью «Места» и файлами фестиваля"></a>
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><strong>Дополнительные команды для двух файлов</strong><br><a href="docs/screenshots/context-menu.png"><img src="docs/screenshots/context-menu.png" alt="В контекстном меню при нажатии ⌥ видны команды Finder, Терминала, переименования и сравнения двух фотографий"></a></td>
+    <td width="50%" valign="top"><strong>Поиск по имени в текущей вкладке</strong><br><a href="docs/screenshots/search.png"><img src="docs/screenshots/search.png" alt="Во вкладке «Проекты» найдены 11 файлов со словом «Афиша», две соседние вкладки остались открыты"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><strong>Переименование пяти фотографий по шаблону</strong><br><a href="docs/screenshots/rename.png"><img src="docs/screenshots/rename.png" alt="Предпросмотр новых имён с нумерацией от 001 до 005 и сохранением расширения .jpg"></a></td>
+    <td width="50%" valign="top"><strong>Содержимое Корзины в текущей вкладке</strong><br><a href="docs/screenshots/trash.png"><img src="docs/screenshots/trash.png" alt="Слева выбрана «Корзина», справа видны удалённые папки и файлы вымышленного проекта"></a></td>
+  </tr>
+</table>
+
+На снимке переименования ширина панели предпросмотра задана в демонстрационном окне.
+
 ## Что нового в 0.2.7
 
 [Описание выпуска](https://github.com/rockot/provodnik-public/releases/tag/v0.2.7) · [Сборка и приёмка](#сборка-и-приёмка)
