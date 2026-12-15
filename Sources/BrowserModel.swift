@@ -22,6 +22,16 @@ struct Entry: Equatable {
             (UTType(filenameExtension: url.pathExtension)?.localizedDescription ?? "Файл")
     }
 
+    init(trashURL: URL, folder: Bool, date: Date?, size: Int64) {
+        self.url = trashURL
+        self.name = trashURL.lastPathComponent
+        self.folder = folder
+        self.symbolic = false
+        self.date = date
+        self.size = size
+        self.kind = folder ? "Папка" : (UTType(filenameExtension: trashURL.pathExtension)?.localizedDescription ?? "Файл")
+    }
+
     static let keys: Set<URLResourceKey> = [
         .isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .contentModificationDateKey, .fileSizeKey
     ]
@@ -75,7 +85,7 @@ final class BrowserTab {
     var revealSelection = false
     var scroll: NSPoint?
     var query = ""
-    var expanded: Set<String> = []
+    var expanded: Set<String> = ["computer"]
     var monitor: DirectoryMonitor?
     var refresh: DispatchWorkItem?
     var loading: StopToken?
@@ -194,21 +204,25 @@ final class AccessStore {
 }
 
 final class TreeNode {
-    enum Kind { case group, root, folder, favorite, missing }
+    enum Kind { case group, computer, network, trash, message, root, folder, favorite, missing }
 
     let title: String
     let key: String
     let url: URL?
     let kind: Kind
+    let symbol: String
+    let iconURL: URL?
     var group: Bool { kind == .group }
     var children: [TreeNode]?
     var loading = false
 
-    init(title: String, key: String, url: URL? = nil, kind: Kind = .folder, children: [TreeNode]? = nil) {
+    init(title: String, key: String, url: URL? = nil, kind: Kind = .folder, symbol: String = "folder", iconURL: URL? = nil, children: [TreeNode]? = nil) {
         self.title = title
         self.key = key
         self.url = url
         self.children = children
         self.kind = kind
+        self.symbol = symbol
+        self.iconURL = iconURL
     }
 }

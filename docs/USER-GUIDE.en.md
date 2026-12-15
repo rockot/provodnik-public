@@ -6,9 +6,15 @@
 
 Choose the folders or volumes to grant access when you first open the app. You can add more through **Файл → Выбрать доступную папку…** (*File → Choose a folder to grant access*) or the `⋯` menu. Grant access again when setting up the app on another Mac.
 
+**Быстрый доступ** (Quick Access) includes Downloads, Documents, Desktop and your pins. In **Места** (Places), click Home or a cloud provider to open its actual folder. Click **Этот компьютер** (This Computer) to expand disks and granted locations. Click **Сеть** (Network) to see mounted network volumes. macOS can ask you to select the folder for access. Each location has an icon for its role.
+
+Click **Корзина** (Trash) to list deleted items in the current tab. Double-click a folder to browse its contents and use Up, Back or Forward to navigate. Finder supplies the listing in the background. On the first click, allow macOS to let Проводник control Finder. To change your choice later, open System Settings → Privacy & Security → Automation, expand Проводник and toggle Finder. Dropping files on this row opens a confirmation sheet with the number of items. Escape cancels. After confirmation, press ⌘Z once to restore the entire group. Section headers and Network reject file drops. [Sidebar acceptance](iterations/0.2-10.en.md)
+
 Click the arrow beside a folder to expand its branch. Click the folder name to open it. Right-click, two-finger click, or Control-click a folder for its context menu. **Открыть в новой вкладке** opens it in a background tab. Use `+` or `⌘T` to open an active tab.
 
 Drag the divider between the tree and the file table to resize the panes. Drag a column edge to resize it. Click a heading to sort. Opening a folder shows its first row. Switching tabs restores each tab's scroll position.
+
+An ellipsis in a long name means it needs more space. Widen the tree on the left or drag the right edge of **Имя** (Name) in the table. The visible rows expand immediately, including nested folders after you scroll. Resizing keeps your selection and current folder. [Layout checks](iterations/0.2-10-name-width.md)
 
 ## Keyboard shortcuts
 
@@ -31,9 +37,22 @@ Drag the divider between the tree and the file table to resize the panes. Drag a
 
 ## File operations
 
+- **Drag files and folders (0.2.3 candidate).** Drag files from the table onto a folder in the table or tree, or onto a tab. Drag ordinary folders from the tree into another branch or into the table. Hover to expand a collapsed folder. The highlighted row and status line show the destination and operation. The default is move on one volume and copy across volumes. While dragging, Option copies, Command moves, and Control creates a symbolic link. Command-Z undoes the transfer as one operation. [Acceptance scenarios](iterations/0.2-06.en.md)
 - **Move to Trash.** Select the items, press `⌫`, and confirm. The dialog shows the number of items. `⌘Z` restores the group. **Permanent deletion.** `⌘⌫` opens a separate confirmation and removes the items immediately after confirmation. Escape and Return choose **Отмена** (*Cancel*) in both dialogs. When an address, search, or rename field has focus, deletion keys edit text.
 - **Paste into a folder.** Right-click a folder and choose **Вставить в эту папку** to paste copied or cut objects into it. `⌘X` marks objects for a move. The files stay in place until you paste them. Escape clears a pending cut.
 - **Open with.** Choose **Открыть с помощью** to pick an app compatible with the selection. **Другое приложение…** lets you select an `.app` manually.
+- **Pinned editor.** Choose **Открыть с помощью → Закрепить приложение…** (*Open With → Pin Application*). Use **Открыть в ‹app›** in the file context menu or the File menu to open the entire compatible selection in one step. The pin applies to every tab and window and survives restart. Choose another compatible editor to replace it, or use **Открепить ‹app›** to clear it. The system default and sharing preferences are independent.
+- **Share (0.2.4 candidate).** Choose **Поделиться… → Системное меню macOS** (*Share → macOS Share menu*) from the context menu or the File menu. The system lists sharing services for the original selection. Choose **Edit Extensions** there to adjust system services.
+- **Share with Telegram Desktop.** In the File menu, choose **Настроить способы отправки… → Добавить приложение…** (*Configure sharing → Add application*) and select Telegram Desktop. The pinned **Telegram Desktop** action accepts one or more regular files. Choose a chat and confirm sending in Telegram. Use the same settings to remove the pin.
 - **Create a ZIP.** Choose **Создать ZIP**. A single item is archived immediately. For a group, the app asks for the archive name. The archive is created in the open folder.
 - **Update or extract a ZIP.** Choose **Добавить в ZIP…** to select an existing ZIP, or drop files onto a ZIP row. Choose **Извлечь всё…** for a single ZIP and confirm the suggested folder beside the archive or choose another destination. The source ZIP remains intact. A name conflict gets a numbered suffix when extracting. **Остановить** cancels extraction and removes the partial output. `⌘Z` undoes a completed archive operation. `⌘⇧Z` redoes it.
 - **Inspect properties.** Select **Свойства** or press `⌘I`. For a group, the panel shows the selection count and combined logical size. Folder size is calculated in the background, including hidden files. The app counts files without following symbolic links.
+
+## Advanced actions
+
+Right-click or Control-click and open **Дополнительные команды**. Hold Option to bring applicable actions into the main context menu. Clicking a selected row targets the whole selection.
+
+- **Показать в Finder** selects the original items, grouped by parent folder.
+- **Открыть в Терминале** opens one Terminal session for a folder, the common parent of selected files, or the current folder when invoked on the list background.
+- **Переименовать по шаблону…** (Rename by Pattern) works with two or more files or folders. Compare **Исходное имя** (Original name) with **Новое имя** (New name) as you type. Use `{name}` for the original stem, `{n}` for the row number and `{n:3}` for three digits. For example, `Photo-{n:3}` turns the first JPG into `Photo-001.JPG`. Files keep their last extension. If a name is taken or a pattern is invalid, the original names and the warning stay visible. Correct the pattern, then click **Применить** (Apply), or press Esc to cancel. ⌘Z undoes the entire group and ⇧⌘Z repeats it.
+- **Сравнить содержимое файлов** compares two regular files in the background. The result identifies both paths, including for search results with identical names.

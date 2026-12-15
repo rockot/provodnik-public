@@ -4,7 +4,7 @@ enum Command: String, CaseIterable {
     case choose, newWindow, newTab, close, quit, open, openInNewTab, rename, newFolder, newFile, trash, delete
     case copy, cut, paste, movePaste, copyPath, duplicate, undo, redo, selectAll, deselect
     case back, forward, up, address, search, refresh, hidden, pin, unpin, quickLook, nextTab, prevTab
-    case pasteIntoFolder, revealLocation, groupInFolder, openWith, createZIP, addToZIP, extractZIP, properties
+    case pasteIntoFolder, revealLocation, groupInFolder, openWith, createZIP, addToZIP, extractZIP, properties, share, configureShare
 
     var title: String {
         switch self {
@@ -15,6 +15,8 @@ enum Command: String, CaseIterable {
         case .quit: "Завершить «Проводник»"
         case .open: "Открыть"
         case .openWith: "Открыть с помощью"
+        case .share: "Поделиться…"
+        case .configureShare: "Настроить способы отправки…"
         case .createZIP: "Создать ZIP"
         case .addToZIP: "Добавить в ZIP…"
         case .extractZIP: "Извлечь всё…"
@@ -63,7 +65,8 @@ enum Command: String, CaseIterable {
         case .quit: ("q", cmd)
         case .open: ("o", cmd)
         case .properties: ("i", cmd)
-        case .openInNewTab, .unpin, .pasteIntoFolder, .revealLocation, .groupInFolder, .openWith, .createZIP, .addToZIP, .extractZIP: ("", [])
+        case .openInNewTab, .unpin, .pasteIntoFolder, .revealLocation, .groupInFolder, .openWith,
+             .createZIP, .addToZIP, .extractZIP, .share, .configureShare: ("", [])
         case .rename: ("\r", cmd)
         case .newFolder: ("n", [.command, .shift])
         case .newFile: ("n", [.command, .option])

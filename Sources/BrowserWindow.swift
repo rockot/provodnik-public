@@ -5,6 +5,14 @@ import QuickLookUI
 final class ExplorerTable: NSTableView {
     var prefix: (String) -> Bool = { _ in false }
     var context: (Int) -> NSMenu? = { _ in nil }
+    var onDragExit: ((NSView) -> Void)?
+
+    override func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        super.draggingExited(sender)
+        onDragExit?(self)
+    }
 
     override func keyDown(with event: NSEvent) {
         if event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
@@ -14,7 +22,9 @@ final class ExplorerTable: NSTableView {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        context(row(at: convert(event.locationInWindow, from: nil)))
+        let menu = context(row(at: convert(event.locationInWindow, from: nil)))
+        (menu as? AdvancedMenu)?.setOption(event.modifierFlags.contains(.option))
+        return menu
     }
 }
 
@@ -22,9 +32,41 @@ final class ExplorerTree: NSOutlineView {
     var context: (Int) -> NSMenu? = { _ in nil }
     var open: (TreeNode) -> Void = { _ in }
     var testingContextPresentation: ((NSMenu, NSEvent) -> Void)?
+    var startedDrag = false
+    var onDragExit: ((NSView) -> Void)?
+    private weak var hoverTarget: TreeNode?
+    private var hoverWork: DispatchWorkItem?
+
+    override func resize(withOldSuperviewSize oldSize: NSSize) {
+        super.resize(withOldSuperviewSize: oldSize)
+        if superview?.bounds.width != oldSize.width { sizeLastColumnToFit() }
+    }
+
+    override func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
+
+    func hover(on node: TreeNode?) {
+        guard node !== hoverTarget else { return }
+        hoverWork?.cancel()
+        hoverTarget = node
+        guard let node, isExpandable(node), !isItemExpanded(node) else { return }
+        let work = DispatchWorkItem { [weak self, weak node] in
+            guard let self, let node, self.row(forItem: node) >= 0 else { return }
+            self.expandItem(node)
+        }
+        hoverWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        hover(on: nil)
+        super.draggingExited(sender)
+        onDragExit?(self)
+    }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        context(row(at: convert(event.locationInWindow, from: nil)))
+        let menu = context(row(at: convert(event.locationInWindow, from: nil)))
+        (menu as? AdvancedMenu)?.setOption(event.modifierFlags.contains(.option))
+        return menu
     }
 
     override func rightMouseDown(with event: NSEvent) { showContext(event) }
@@ -35,8 +77,9 @@ final class ExplorerTree: NSOutlineView {
         let index = row(at: point)
         let node = index >= 0 && !frameOfOutlineCell(atRow: index).contains(point)
             ? item(atRow: index) as? TreeNode : nil
+        startedDrag = false
         super.mouseDown(with: event)
-        if let node { open(node) }
+        if !startedDrag, let node { open(node) }
     }
 
     private func showContext(_ event: NSEvent) {
@@ -85,11 +128,11 @@ private final class ExplorerTableHeader: NSTableHeaderView {
 }
 
 private final class WindowMenuAction {
-    let command: Command
+    let command: Command?
     let enabled: () -> Bool
     let perform: () -> Void
 
-    init(_ command: Command, enabled: @escaping () -> Bool, perform: @escaping () -> Void) {
+    init(_ command: Command?, enabled: @escaping () -> Bool, perform: @escaping () -> Void) {
         self.command = command
         self.enabled = enabled
         self.perform = perform
@@ -101,6 +144,7 @@ final class FolderTabButton: NSButton {
     var onHover: (() -> Void)?
     var onDrop: ((NSDraggingInfo) -> Bool)?
     var onFeedback: ((NSDraggingInfo) -> NSDragOperation)?
+    var onDragExit: ((NSView) -> Void)?
     var hoverWork: DispatchWorkItem?
 
     @objc func selectTab() { onSelect?() }
@@ -119,9 +163,13 @@ final class FolderTabButton: NSButton {
         onFeedback?(sender) ?? []
     }
 
-    override func draggingExited(_ sender: NSDraggingInfo?) { hoverWork?.cancel() }
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        hoverWork?.cancel()
+        onDragExit?(self)
+    }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         hoverWork?.cancel()
+        defer { onDragExit?(self) }
         return onDrop?(sender) ?? false
     }
 }
@@ -248,7 +296,11 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     var finishSelection: (BrowserTab, Set<String>)?
     var testingAlert: ((NSAlert) -> NSApplication.ModalResponse)?
     var testingResult: ((OperationResult) -> Void)?
+    var testingDragModifiers: NSEvent.ModifierFlags?
+    private weak var dragNoticeSurface: NSView?
+    private var dragNotice: (previous: String, displayed: String)?
     var testingFilePicker: ((NSOpenPanel, @escaping (URL?) -> Void) -> Void)?
+    var testingComparisonBlock: (() throws -> Void)?
     var testingPropertiesRead: ((URL) throws -> Void)?
     private(set) var propertiesPanel: FilePropertiesPanel?
     private weak var deleteCancelButton: NSButton?
@@ -279,7 +331,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
 
     func start() { renderTabs(); rebuildTree(); displayLocation() }
     func persist() {
-        explorer.defaults.set(tabs.map { $0.location.path }, forKey: "tabs")
+        explorer.defaults.set(tabs.map { FinderTrash.contains($0.location) ? $0.location.absoluteString : $0.location.path }, forKey: "tabs")
         explorer.defaults.set(active, forKey: "activeTab")
     }
 
@@ -318,6 +370,15 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         row.alignment = .centerY
         row.spacing = spacing
         return row
+    }
+
+    private func nameRow(icon: NSImageView, label: NSTextField, spacing: CGFloat) -> NSStackView {
+        label.maximumNumberOfLines = 1
+        label.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let line = row([icon, label], spacing: spacing)
+        line.distribution = .fill
+        return line
     }
 
     private func stretch() -> NSView {
@@ -409,8 +470,12 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
 
         let wrap = BrowserSplitView(defaults: explorer.defaults)
         let treeColumn = NSTableColumn(identifier: .init("tree"))
+        treeColumn.resizingMask = .autoresizingMask
         tree.addTableColumn(treeColumn)
         tree.outlineTableColumn = treeColumn
+        // The single column follows the viewport, including after expanding a deep branch.
+        tree.autoresizesOutlineColumn = false
+        tree.autoresizingMask = [.width]
         tree.headerView = nil
         tree.rowHeight = 24
         tree.indentationPerLevel = 14
@@ -421,9 +486,13 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         tree.open = { [weak self] node in self?.openTreeNode(node) }
         tree.setAccessibilityIdentifier("folders")
         tree.registerForDraggedTypes([.fileURL])
+        tree.onDragExit = { [weak self] in self?.clearDragNotice(on: $0) }
+        tree.setDraggingSourceOperationMask([.copy, .move, .link], forLocal: true)
+        tree.setDraggingSourceOperationMask(.copy, forLocal: false)
         let treeScroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 215, height: 500))
         treeScroll.hasVerticalScroller = true
         treeScroll.documentView = tree
+        tree.sizeLastColumnToFit()
         wrap.addArrangedSubview(treeScroll)
 
         let columns: [(String, String, CGFloat)] = [
@@ -451,6 +520,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         table.context = { [weak self] index in self?.context(index) }
         table.setAccessibilityIdentifier("files")
         table.registerForDraggedTypes([.fileURL])
+        table.onDragExit = { [weak self] in self?.clearDragNotice(on: $0) }
         table.setDraggingSourceOperationMask([.copy, .move, .link, .generic], forLocal: true)
         table.setDraggingSourceOperationMask(.copy, forLocal: false)
         tableScroll.frame = NSRect(x: 215, y: 0, width: 835, height: 500)
@@ -508,9 +578,10 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
                 tabViews[id] = view
                 tabBar.insertArrangedSubview(view, at: index)
             }
-            let name = item.location.lastPathComponent.isEmpty ? item.location.path : item.location.lastPathComponent
+            let name = FinderTrash.contains(item.location) ? FinderTrash.title(item.location) :
+                (item.location.lastPathComponent.isEmpty ? item.location.path : item.location.lastPathComponent)
             view.button.title = name
-            view.button.toolTip = item.location.path
+            view.button.toolTip = FinderTrash.contains(item.location) ? FinderTrash.address(item.location) : item.location.path
             view.button.setAccessibilityIdentifier("tab-\(index)")
             view.closeButton.setAccessibilityLabel("Закрыть вкладку «\(name)»")
         }
@@ -541,9 +612,14 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
             if let self, let item, let index = self.tabIndex(item) { self.activateTab(index) }
         }
         control.onHover = control.onSelect
-        control.onFeedback = { [weak self, weak item] info in
-            guard let self, let item, self.tabIndex(item) != nil else { return [] }
-            return self.dragFeedback(info, target: item.location)
+        control.onDragExit = { [weak self] in self?.clearDragNotice(on: $0) }
+        control.onFeedback = { [weak self, weak item, weak control] info in
+            guard let self, let control else { return [] }
+            guard let item, self.tabIndex(item) != nil else {
+                self.clearDragNotice(on: control)
+                return []
+            }
+            return self.dragFeedback(info, target: item.location, on: control)
         }
         control.onDrop = { [weak self, weak item] info in
             guard let self, let item, let index = self.tabIndex(item) else { return false }
@@ -643,16 +719,18 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     }
 
     func navigate(_ location: URL, selecting selection: URL? = nil) {
-        let location = location.resolvingSymlinksInPath().standardizedFileURL
-        guard explorer.permits(location) else {
-            notice.stringValue = "Откройте доступ к «\(location.path)»."
-            folderButton.isHidden = false
-            return
-        }
-        var folder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: location.path, isDirectory: &folder), folder.boolValue else {
-            notice.stringValue = "Папка недоступна: \(location.path)"
-            return
+        let location = FinderTrash.contains(location) ? location : location.resolvingSymlinksInPath().standardizedFileURL
+        if !FinderTrash.contains(location) {
+            guard explorer.permits(location) else {
+                notice.stringValue = "Откройте доступ к «\(location.path)»."
+                folderButton.isHidden = false
+                return
+            }
+            var folder: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: location.path, isDirectory: &folder), folder.boolValue else {
+                notice.stringValue = "Папка недоступна: \(location.path)"
+                return
+            }
         }
         tab.visit(location)
         if let selection { tab.selected = [selectionKey(selection)] }
@@ -664,9 +742,10 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     private func displayLocation() {
         path.isHidden = true
         crumbs.isHidden = false
-        path.stringValue = tab.location.path
+        path.stringValue = FinderTrash.contains(tab.location) ? FinderTrash.address(tab.location) : tab.location.path
         search.stringValue = tab.query
-        search.placeholderString = "Поиск в «\(tab.location.lastPathComponent)»"
+        let title = FinderTrash.contains(tab.location) ? FinderTrash.title(tab.location) : tab.location.lastPathComponent
+        search.placeholderString = "Поиск в «\(title)»"
         updateCrumbs()
         applyTable(restoreScroll: true)
         followTree()
@@ -678,6 +757,19 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
 
     private func updateCrumbs() {
         for child in crumbs.arrangedSubviews { crumbs.removeArrangedSubview(child); child.removeFromSuperview() }
+        if FinderTrash.contains(tab.location) {
+            var trail = [tab.location]
+            while let child = trail.last, child != FinderTrash.root { trail.append(FinderTrash.parent(of: child)) }
+            for url in trail.reversed() {
+                if url != FinderTrash.root { crumbs.addArrangedSubview(NSTextField(labelWithString: "›")) }
+                let button = NSButton(title: FinderTrash.title(url), target: self, action: #selector(goCrumb(_:)))
+                button.identifier = NSUserInterfaceItemIdentifier(url.absoluteString)
+                button.toolTip = FinderTrash.address(url)
+                button.isBordered = false
+                crumbs.addArrangedSubview(button)
+            }
+            return
+        }
         let root = explorer.access.root(for: tab.location) ?? explorer.testRoot ?? tab.location
         let components = tab.location.pathComponents
         let start = min(root.pathComponents.count - 1, components.count - 1)
@@ -697,10 +789,13 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     }
 
     @objc private func goCrumb(_ sender: NSButton) {
-        if let id = sender.identifier?.rawValue { navigate(URL(fileURLWithPath: id)) }
+        guard let id = sender.identifier?.rawValue else { return }
+        if let url = URL(string: id), FinderTrash.contains(url) { navigate(url) }
+        else { navigate(URL(fileURLWithPath: id)) }
     }
 
     private func watch(_ subject: BrowserTab) {
+        guard subject.location.isFileURL else { subject.monitor = nil; return }
         subject.monitor = DirectoryMonitor(subject.location) { [weak self, weak subject] in
             guard let self, let subject else { return }
             self.scheduleRead(subject)
@@ -730,10 +825,12 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         let url = subject.location
         let query = subject.query
         let hidden = explorer.hidden
-        let permitted = explorer.permits(url)
+        let trash = FinderTrash.contains(url)
+        let permitted = trash || explorer.permits(url)
         if !subject.loaded && tab === subject { notice.stringValue = permitted ? "Чтение папки…" : "Выберите папку для доступа" }
         readers.async { [weak self, weak subject] in
             let fetched = Result { () -> [Entry] in
+                if trash { return try FinderTrash.contents(url, query: query, hidden: hidden, token: token) }
                 guard permitted else { throw OperationError.invalid(url) }
                 return try Entry.contents(url, query: query, hidden: hidden, cancelled: { (try? token.check()) == nil })
             }
@@ -760,7 +857,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
                         subject.failure != nil {
                         self.notice.stringValue = subject.failure ?? ""
                     }
-                    self.folderButton.isHidden = subject.failure == nil
+                    self.folderButton.isHidden = trash || subject.failure == nil
                     self.followTree()
                 }
             }
@@ -768,6 +865,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     }
 
     private func selectionKey(_ item: URL) -> String {
+        if FinderTrash.contains(item) { return item.absoluteString }
         let parent = item.deletingLastPathComponent().resolvingSymlinksInPath()
         let directory = parent.withUnsafeFileSystemRepresentation { path -> String in
             guard let path, let resolved = realpath(path, nil) else { return parent.path }
@@ -829,7 +927,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
                                                     entry.symbolic ? "arrow.up.right.square" : "doc", accessibilityDescription: nil) ?? NSImage())
             symbol.contentTintColor = entry.folder ? .systemOrange : .secondaryLabelColor
             symbol.widthAnchor.constraint(equalToConstant: 16).isActive = true
-            let line = self.row([symbol, label, stretch()], spacing: 8)
+            let line = nameRow(icon: symbol, label: label, spacing: 8)
             line.alphaValue = alpha(for: row)
             return line
         }
@@ -837,7 +935,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         switch key {
         case "date": label = NSTextField(labelWithString: entry.date.map { dates.string(from: $0) } ?? "—")
         case "size":
-            label = NSTextField(labelWithString: entry.folder ? "—" : entry.size < 1024 ?
+            label = NSTextField(labelWithString: entry.folder || entry.size < 0 ? "—" : entry.size < 1024 ?
                                 "\(entry.size) Б" : ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file))
             label.alignment = .right
         default: label = NSTextField(labelWithString: entry.kind)
@@ -884,7 +982,14 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         }
         if index < 0 { table.deselectAll(nil) }
         window?.makeFirstResponder(table)
-        let menu = NSMenu()
+        if FinderTrash.contains(tab.location) {
+            let menu = NSMenu()
+            if index >= 0 { menu.addItem(windowMenuItem(.open)) }
+            menu.addItem(windowMenuItem(.refresh))
+            menu.addItem(windowMenuItem(.undo))
+            return menu
+        }
+        let menu = AdvancedMenu()
         let commands: [Command] = index < 0 ? [.newFolder, .newFile, .paste, .refresh, .pin] :
             [.open, .quickLook, .cut, .copy, .copyPath, .paste, .rename, .duplicate, .trash, .delete, .pin]
         for command in commands { menu.addItem(windowMenuItem(command)) }
@@ -939,9 +1044,14 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
                                                action: { [weak self] in self?.promptForExtraction(archive) }), at: archiveIndex + 2)
             }
             let propertyURLs = selected
+            if let quick = pinnedOpenMenuItem() { menu.insertItem(quick, at: 1) }
+            menu.addItem(shareMenuItem(for: propertyURLs))
             menu.addItem(windowMenuItem(.properties, enabled: { !propertyURLs.isEmpty }, action: { [weak self] in
                 self?.showProperties(propertyURLs)
             }))
+        }
+        if index >= 0 || tab.query.isEmpty {
+            addAdvancedActions(to: menu, urls: index >= 0 ? selected : [tab.location], scope: index >= 0 ? .list : .background)
         }
         return menu
     }
@@ -964,6 +1074,14 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         item.representedObject = WindowMenuAction(command, enabled: allowed ?? { [weak self] in
             self?.enabled(command) ?? false
         }, perform: action ?? { [weak self] in self?.perform(command) })
+        item.isEnabled = validateMenuItem(item)
+        return item
+    }
+
+    func advancedItem(_ title: String, enabled: @escaping () -> Bool, action: @escaping () -> Void) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(menuAction(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = WindowMenuAction(nil, enabled: enabled, perform: action)
         item.isEnabled = validateMenuItem(item)
         return item
     }
@@ -1009,8 +1127,135 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         })
         picker.title = "Другое приложение…"
         submenu.addItem(picker)
+        if files.allSatisfy(\.isRegularFile) {
+            submenu.addItem(.separator())
+            let pin = windowMenuItem(.openWith, enabled: { true }) { [weak self] in
+                self?.chooseApplication(for: files, pin: true)
+            }
+            pin.title = "Закрепить приложение…"
+            submenu.addItem(pin)
+            if let editor = explorer.pinnedEditor.url {
+                let unpin = windowMenuItem(.openWith, enabled: { [weak self] in self?.explorer.pinnedEditor.url == editor }) { [weak self] in
+                    self?.explorer.pinnedEditor.set(nil)
+                }
+                unpin.title = "Открепить " + DocumentApplications.title(editor)
+                submenu.addItem(unpin)
+            }
+        }
         top.submenu = submenu
         return top
+    }
+
+    func pinnedOpenMenuItem() -> NSMenuItem? {
+        guard let editor = explorer.pinnedEditor.url else { return nil }
+        let files = openWithSelection
+        guard !files.isEmpty, files.allSatisfy(\.isRegularFile),
+              (try? validateApplication(editor, for: files)) != nil else { return nil }
+        let item = windowMenuItem(.openWith, enabled: { [weak self] in self?.explorer.pinnedEditor.url == editor }) { [weak self] in
+            self?.launch(editor, with: files)
+        }
+        item.title = "Открыть в " + DocumentApplications.title(editor)
+        return item
+    }
+
+    private func shareTargets(_ urls: [URL]) -> [DeletionTarget] {
+        guard urls.allSatisfy({ explorer.permits($0) && FileManager.default.isReadableFile(atPath: $0.path) }) else {
+            return []
+        }
+        return (try? urls.map(FileOperations.deletionTarget)) ?? []
+    }
+
+    private func unavailableShareTarget(_ targets: [DeletionTarget]) -> URL? {
+        targets.first { target in
+            !explorer.permits(target.url) || !FileOperations.isCurrent(target)
+                || !FileManager.default.isReadableFile(atPath: target.url.path)
+        }?.url
+    }
+
+    func shareMenuItem(for urls: [URL]? = nil) -> NSMenuItem {
+        let targets = shareTargets(urls ?? propertiesSelection)
+        let current: () -> Bool = { [weak self] in
+            guard let self, self.window?.isVisible == true, !targets.isEmpty else { return false }
+            return self.unavailableShareTarget(targets) == nil
+        }
+        let top = windowMenuItem(.share, enabled: current)
+        guard !targets.isEmpty else { return top }
+        let files = targets.map(\.url)
+        let menu = SharingMenu(files: files, sourceIsCurrent: current)
+        let canSendFiles = files.allSatisfy { url in
+            let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            return values?.isRegularFile == true && values?.isSymbolicLink != true
+        }
+        if canSendFiles {
+            for destination in SharingDestination.allCases {
+                guard let application = pinnedSharingApplication(for: destination) else { continue }
+                let item = windowMenuItem(.share, enabled: { [weak self] in
+                    current() && self?.pinnedSharingApplication(for: destination) == application && destination.matches(application)
+                }, action: { [weak self] in
+                    self?.share(targets, to: destination, application: application)
+                })
+                item.title = destination.title
+                menu.addItem(item)
+            }
+        }
+        menu.addItem(.separator())
+        menu.addItem(windowMenuItem(.configureShare))
+        top.submenu = menu
+        return top
+    }
+
+    private func pinnedSharingApplication(for destination: SharingDestination) -> URL? {
+        explorer.defaults.string(forKey: destination.preferenceKey).map { URL(fileURLWithPath: $0, isDirectory: true) }
+    }
+
+    private func configureSharing() {
+        let alert = NSAlert()
+        alert.messageText = Command.configureShare.title
+        alert.informativeText = "Добавьте Telegram Desktop в меню «Поделиться…». Службы macOS можно изменить в системном меню через «Изменить расширения»."
+        alert.addButton(withTitle: "Добавить приложение…")
+        let pinned = SharingDestination.allCases.filter { pinnedSharingApplication(for: $0) != nil }
+        for destination in pinned { alert.addButton(withTitle: "Убрать «\(destination.title)»") }
+        alert.addButton(withTitle: "Отмена").keyEquivalent = "\u{1b}"
+        showAlert(alert) { [weak self] response in
+            guard let self, self.explorer.windows.contains(where: { $0 === self }) else { return }
+            let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+            if index == 0 {
+                DispatchQueue.main.async { [weak self] in self?.chooseSharingApplication() }
+            } else if pinned.indices.contains(index - 1) {
+                self.explorer.defaults.removeObject(forKey: pinned[index - 1].preferenceKey)
+            }
+        }
+    }
+
+    func chooseSharingApplication() {
+        chooseFile(ofType: .applicationBundle, startingAt: FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask).first,
+                   title: "Выберите приложение для меню «Поделиться…».", prompt: "Добавить") { [weak self] url in
+            guard let self, let url, self.explorer.windows.contains(where: { $0 === self }) else { return }
+            let application = url.resolvingSymlinksInPath().standardizedFileURL
+            guard let destination = SharingDestination.allCases.first(where: { $0.matches(application) }) else {
+                self.showError(SharingError.unsupported(application))
+                return
+            }
+            self.explorer.defaults.set(application.path, forKey: destination.preferenceKey)
+        }
+    }
+
+    private func share(_ targets: [DeletionTarget], to destination: SharingDestination, application: URL) {
+        guard explorer.windows.contains(where: { $0 === self }),
+              pinnedSharingApplication(for: destination) == application else { return }
+        if let file = unavailableShareTarget(targets) {
+            showError(OperationError.unavailable(file))
+            return
+        }
+        guard destination.matches(application) else { showError(SharingError.missing(application)); return }
+        // A sandboxed app cannot pass launch arguments. Telegram handles the system's open-document event.
+        explorer.documentApplications.launch(targets.map(\.url), application) { [weak self] error in
+            guard let error else { return }
+            DispatchQueue.main.async {
+                guard let self, self.explorer.windows.contains(where: { $0 === self }) else { return }
+                self.showError(SharingError.launch(destination, error))
+            }
+        }
     }
 
     private var openWithSelection: [DeletionTarget] {
@@ -1023,34 +1268,41 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         return files
     }
 
-    private func chooseApplication(for files: [DeletionTarget]) {
+    private func chooseApplication(for files: [DeletionTarget], pin: Bool = false) {
         chooseFile(ofType: .applicationBundle, startingAt: FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask).first,
-                   title: "Выберите приложение для выделенных файлов.", prompt: "Открыть") { [weak self] app in
-            if let app { self?.launch(app, with: files) }
+                   title: "Выберите приложение для выделенных файлов.", prompt: pin ? "Закрепить" : "Открыть") { [weak self] app in
+            guard let self, let app, self.explorer.windows.contains(where: { $0 === self }) else { return }
+            if pin {
+                do {
+                    try self.validateApplication(app, for: files)
+                    self.explorer.pinnedEditor.set(app)
+                } catch { self.showError(error) }
+            } else { self.launch(app, with: files) }
+        }
+    }
+
+    private func validateApplication(_ application: URL, for files: [DeletionTarget]) throws {
+        let fileManager = FileManager.default
+        for file in files where !FileOperations.isCurrent(file) || !explorer.permits(file.url)
+            || !fileManager.isReadableFile(atPath: file.url.path) {
+            throw OperationError.unavailable(file.url)
+        }
+        var directory: ObjCBool = false
+        guard application.pathExtension.lowercased() == "app",
+              fileManager.fileExists(atPath: application.path, isDirectory: &directory), directory.boolValue else {
+            throw OpenWithError.missing(application)
+        }
+        if let file = files.first(where: { !explorer.documentApplications.accepts($0.url, application) }) {
+            throw OpenWithError.incompatible(application, file.url)
         }
     }
 
     private func launch(_ application: URL, with files: [DeletionTarget]) {
         guard explorer.windows.contains(where: { $0 === self }) else { return }
-        let services = explorer.documentApplications
-        let fileManager = FileManager.default
-        for file in files where !FileOperations.isCurrent(file) || !explorer.permits(file.url)
-            || !fileManager.isReadableFile(atPath: file.url.path) {
-            showError(OperationError.unavailable(file.url))
-            return
-        }
-        var directory: ObjCBool = false
-        guard application.pathExtension.lowercased() == "app",
-              fileManager.fileExists(atPath: application.path, isDirectory: &directory), directory.boolValue else {
-            showError(OpenWithError.missing(application))
-            return
-        }
+        do { try validateApplication(application, for: files) }
+        catch { showError(error); return }
         let urls = files.map(\.url)
-        if let file = urls.first(where: { !services.accepts($0, application) }) {
-            showError(OpenWithError.incompatible(application, file))
-            return
-        }
-        services.launch(urls, application) { [weak self] error in
+        explorer.documentApplications.launch(urls, application) { [weak self] error in
             guard let error else { return }
             DispatchQueue.main.async {
                 guard let self, self.explorer.windows.contains(where: { $0 === self }) else { return }
@@ -1339,7 +1591,9 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
 }
 
 extension BrowserWindow {
-    @objc func chooseAccess() {
+    @objc func chooseAccess() { presentAccessPanel(startingAt: nil) }
+
+    private func presentAccessPanel(startingAt requested: URL?) {
         guard let window, window.attachedSheet == nil else { return }
         let panel = NSOpenPanel()
         panel.message = "Выберите папку или диск для работы в «Проводнике»."
@@ -1347,7 +1601,7 @@ extension BrowserWindow {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
-        panel.directoryURL = explorer.access.locations.first ?? FileManager.default.homeDirectoryForCurrentUser
+        panel.directoryURL = requested ?? explorer.access.locations.first ?? SidebarPlaces.home
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self else { return }
             guard response == .OK else {
@@ -1356,8 +1610,8 @@ extension BrowserWindow {
             }
             do {
                 for url in panel.urls { try self.explorer.access.add(url) }
-                self.rebuildTree()
-                if let url = panel.urls.first {
+                self.explorer.windows.forEach { $0.rebuildTree() }
+                if let url = requested.flatMap({ self.explorer.permits($0) ? $0 : nil }) ?? panel.urls.first {
                     self.tab.loaded = false
                     self.navigate(url)
                     self.folderButton.isHidden = true
@@ -1368,20 +1622,10 @@ extension BrowserWindow {
     }
 
     func rebuildTree() {
-        let favorites = explorer.favorites.map {
-            TreeNode(title: $0.lastPathComponent, key: "pin:" + $0.path, url: $0, kind: .favorite)
-        }
-        let available = explorer.testRoot.map { [$0] } ?? explorer.access.locations
-        let volumes = available.map { url -> TreeNode in
-            let title = (try? url.resourceValues(forKeys: [.localizedNameKey]).localizedName) ?? url.lastPathComponent
-            return TreeNode(title: title.isEmpty ? url.path : title, key: url.path, url: url, kind: .root)
-        }
-        let missing = explorer.access.missing.map {
-            TreeNode(title: $0 + " · недоступна", key: "missing:" + $0, url: URL(fileURLWithPath: $0),
-                     kind: .missing, children: [])
-        }
-        roots = [TreeNode(title: "Быстрый доступ", key: "favorites", kind: .group, children: favorites),
-                 TreeNode(title: "Этот компьютер", key: "computer", kind: .group, children: volumes + missing)]
+        roots = SidebarPlaces.roots(favorites: explorer.favorites,
+                                   grants: explorer.testRoot.map { [$0] } ?? explorer.access.locations,
+                                   missing: explorer.access.missing, volumes: explorer.mountedVolumes(),
+                                   providerHome: explorer.testRoot ?? SidebarPlaces.home)
         tree.reloadData()
         followTree()
     }
@@ -1394,7 +1638,12 @@ extension BrowserWindow {
             if node.group || tab.expanded.contains(node.key) {
                 tree.expandItem(node)
             }
-            if let url = node.url {
+            if FinderTrash.contains(tab.location) {
+                if node.kind == .trash, !keepFocusedSelection {
+                    let row = tree.row(forItem: node)
+                    if row >= 0 { tree.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false) }
+                }
+            } else if let url = node.url, explorer.permits(url) {
                 if url.path == tab.location.path {
                     let row = tree.row(forItem: node)
                     if row >= 0, !keepFocusedSelection {
@@ -1462,11 +1711,16 @@ extension BrowserWindow {
         let label = NSTextField(labelWithString: node.title)
         label.lineBreakMode = .byTruncatingMiddle
         if node.group { label.font = .systemFont(ofSize: 12, weight: .semibold) }
-        if node.group { return label }
-        let icon = NSImageView(image: NSImage(systemSymbolName: "folder", accessibilityDescription: nil) ?? NSImage())
-        icon.contentTintColor = .controlAccentColor
+        if node.group || node.kind == .message { return label }
+        let image = node.iconURL.map { NSWorkspace.shared.icon(forFile: $0.path) }
+            ?? NSImage(systemSymbolName: node.symbol, accessibilityDescription: node.title)
+            ?? NSWorkspace.shared.icon(for: .folder)
+        let icon = NSImageView(image: image)
+        icon.imageScaling = .scaleProportionallyDown
+        icon.setAccessibilityLabel(node.title)
+        if image.isTemplate { icon.contentTintColor = .controlAccentColor }
         icon.widthAnchor.constraint(equalToConstant: 15).isActive = true
-        return row([icon, label, stretch()])
+        return nameRow(icon: icon, label: label, spacing: 7)
     }
 
     func outlineViewItemDidExpand(_ notification: Notification) {
@@ -1482,8 +1736,13 @@ extension BrowserWindow {
 
     private func openTreeNode(_ node: TreeNode) {
         guard !restoringTree else { return }
-        if node.kind == .missing { chooseAccess() }
+        if node.kind == .network || node.kind == .computer {
+            if tree.isItemExpanded(node) { tree.collapseItem(node) } else { tree.expandItem(node) }
+        } else if node.kind == .trash {
+            navigate(FinderTrash.root)
+        } else if node.kind == .missing { chooseAccess() }
         else if let url = node.url {
+            if !explorer.permits(url) { presentAccessPanel(startingAt: url); return }
             navigate(url)
             window?.makeFirstResponder(tree)
         }
@@ -1503,7 +1762,7 @@ extension BrowserWindow {
 
     func treeContext(_ row: Int) -> NSMenu? {
         guard row >= 0, let node = tree.item(atRow: row) as? TreeNode, let url = node.url else { return nil }
-        let menu = NSMenu()
+        let menu = AdvancedMenu()
         let available = node.kind != .missing && availableDirectory(url)
         let deletionTarget = node.kind == .folder ? try? FileOperations.deletionTarget(url) : nil
         let commands: [Command]
@@ -1527,6 +1786,8 @@ extension BrowserWindow {
         }
         if available, let paste = pasteIntoFolderItem(url) { menu.insertItem(paste, at: 2) }
         if available {
+            addAdvancedActions(to: menu, urls: [url], scope: .tree)
+            menu.addItem(shareMenuItem(for: [url]))
             menu.addItem(windowMenuItem(.properties, enabled: { true }, action: { [weak self] in self?.showProperties([url]) }))
         }
         return menu
@@ -1611,7 +1872,7 @@ extension BrowserWindow {
     func focusPath() {
         crumbs.isHidden = true
         path.isHidden = false
-        path.stringValue = tab.location.path
+        path.stringValue = FinderTrash.contains(tab.location) ? FinderTrash.address(tab.location) : tab.location.path
         window?.makeFirstResponder(path)
         (path.currentEditor() as? NSTextView)?.allowsUndo = true
         path.currentEditor()?.selectAll(nil)
@@ -1619,6 +1880,8 @@ extension BrowserWindow {
 
     @objc func commitPath() {
         let value = path.stringValue
+        if value == "Корзина" { navigate(FinderTrash.root); return }
+        if FinderTrash.contains(tab.location), value == FinderTrash.address(tab.location) { displayLocation(); return }
         let expanded = (value as NSString).expandingTildeInPath
         let requested = expanded.hasPrefix("/") ? URL(fileURLWithPath: expanded) :
             tab.location.appendingPathComponent(expanded)
@@ -1847,7 +2110,7 @@ extension BrowserWindow {
     func relocateDeletedTabs(_ directories: [URL]) {
         guard !directories.isEmpty else { return }
         var movedActive = false
-        for subject in tabs {
+        for subject in tabs where subject.location.isFileURL {
             let path = subject.location.path
             let original = directories.first { path == $0.path || path.hasPrefix($0.path + "/") }
             guard let original, !availableDirectory(subject.location) else { continue }
@@ -1890,6 +2153,16 @@ extension BrowserWindow {
             if command == .paste { return NSPasteboard.general.string(forType: .string) != nil }
             if command == .trash || command == .delete { return false }
         }
+        if FinderTrash.contains(tab.location) {
+            switch command {
+            case .open: return selected.count == 1 && tab.items.contains { $0.url == selected.first && $0.folder }
+            case .up: return tab.location != FinderTrash.root
+            case .openInNewTab, .newFolder, .newFile, .paste, .movePaste, .pin, .duplicate,
+                 .rename, .copy, .cut, .copyPath, .quickLook, .properties, .createZIP, .addToZIP,
+                 .extractZIP, .groupInFolder, .openWith, .share, .revealLocation: return false
+            default: break
+            }
+        }
         switch command {
         case .back: return tab.cursor > 0
         case .forward: return tab.cursor + 1 < tab.history.count
@@ -1907,6 +2180,7 @@ extension BrowserWindow {
         case .revealLocation: return isEditingText == false && revealableLocation != nil
         case .groupInFolder: return !isEditingText && !explorer.busy && groupSelection != nil
         case .openWith: return !openWithSelection.isEmpty
+        case .share: return !shareTargets(propertiesSelection).isEmpty
         case .createZIP: return !zipCreationSelection.isEmpty
         case .addToZIP: return !zipSelection.isEmpty
         case .extractZIP: return !isEditingText && window?.firstResponder === table && extractionSelection != nil
@@ -1968,6 +2242,11 @@ extension BrowserWindow {
         case .openWith:
             let files = openWithSelection
             if !files.isEmpty { chooseApplication(for: files) }
+        case .share:
+            if let menu = shareMenuItem().submenu, let view = window?.firstResponder as? NSView {
+                menu.popUp(positioning: nil, at: NSPoint(x: view.visibleRect.midX, y: view.visibleRect.midY), in: view)
+            }
+        case .configureShare: configureSharing()
         case .createZIP:
             createArchive(for: zipCreationSelection, in: tab.location.resolvingSymlinksInPath().standardizedFileURL, sourceTab: tab)
         case .addToZIP: chooseArchive(for: zipSelection, startingAt: tab.location)
@@ -1991,13 +2270,15 @@ extension BrowserWindow {
         case .deselect: table.deselectAll(nil)
         case .back: if tab.historyStep(-1) { displayLocation(); renderTabs(); persist() }
         case .forward: if tab.historyStep(1) { displayLocation(); renderTabs(); persist() }
-        case .up: let child = tab.location; navigate(child.deletingLastPathComponent(), selecting: child)
+        case .up:
+            let child = tab.location
+            navigate(FinderTrash.contains(child) ? FinderTrash.parent(of: child) : child.deletingLastPathComponent(), selecting: child)
         case .address: focusPath()
         case .search:
             window?.makeFirstResponder(search)
             (search.currentEditor() as? NSTextView)?.allowsUndo = true
             search.currentEditor()?.selectAll(nil)
-        case .refresh: refreshTabs()
+        case .refresh: rebuildTree(); refreshTabs()
         case .hidden:
             explorer.hidden.toggle()
             explorer.defaults.set(explorer.hidden, forKey: "hidden")
@@ -2016,6 +2297,7 @@ extension BrowserWindow {
     @objc func openSelection() {
         guard let first = selected.first else { return }
         if let entry = tab.items.first(where: { $0.url == first }), entry.folder { navigate(first); return }
+        guard first.isFileURL else { return }
         var isDirectory: ObjCBool = false
         if first.resolvingSymlinksInPath() != first,
            FileManager.default.fileExists(atPath: first.resolvingSymlinksInPath().path, isDirectory: &isDirectory),
@@ -2091,7 +2373,7 @@ extension BrowserWindow {
         alert.beginSheetModal(for: window, completionHandler: completion)
     }
 
-    private func showError(_ error: Error) {
+    func showError(_ error: Error) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Не удалось завершить действие"
@@ -2139,8 +2421,11 @@ extension BrowserWindow {
 
     private func history(redo: Bool, skip: Bool = false) {
         explorer.run(in: self, initial: redo ? "Повтор…" : "Отмена…") { [weak self, files = explorer.files] _ in
-            do { try files.changeHistory(redo: redo, skipConflicts: skip); return OperationResult() }
-            catch let error as OperationError {
+            do {
+                let parents = files.historyDirectories(redo: redo)
+                let changed = try files.changeHistory(redo: redo, skipConflicts: skip)
+                return OperationResult(changedDirectories: changed ? parents : [])
+            } catch let error as OperationError {
                 switch error {
                 case .collision, .changed:
                     DispatchQueue.main.async { self?.historyConflict(error, redo: redo) }
@@ -2254,8 +2539,31 @@ extension BrowserWindow {
     }
 
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
-        guard tab.items.indices.contains(row) else { return nil }
+        guard tab.items.indices.contains(row), tab.items[row].url.isFileURL else { return nil }
         return tab.items[row].url as NSURL
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
+        guard let node = item as? TreeNode, node.kind == .folder, let url = node.url,
+              availableDirectory(url), !protectedDeletionPath(url), !explorer.busy else { return nil }
+        return url as NSURL
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
+                     willBeginAt screenPoint: NSPoint, forItems draggedItems: [Any]) {
+        tree.startedDrag = true
+    }
+
+    func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession,
+                   endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        tree.hover(on: nil)
+        clearDragNotice()
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, draggingSession session: NSDraggingSession,
+                     endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        tree.hover(on: nil)
+        clearDragNotice()
     }
 
     private func dropURLs(_ sender: NSDraggingInfo) -> [URL] {
@@ -2263,32 +2571,74 @@ extension BrowserWindow {
                                              options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     }
 
-    private func dropMode(_ first: URL, target: URL) -> Transfer {
-        let modifiers = NSEvent.modifierFlags
-        return FileOperations.dropMode(source: first, target: target, copy: modifiers.contains(.option),
-                                       move: modifiers.contains(.command), link: modifiers.contains(.control))
+    private func folderDrop(_ sender: NSDraggingInfo, target: URL)
+        -> (urls: [URL], mode: Transfer, operation: NSDragOperation)? {
+        guard target.isFileURL, !explorer.busy, availableDirectory(target), FileManager.default.isWritableFile(atPath: target.path) else {
+            return nil
+        }
+        let urls = dropURLs(sender)
+        let destination = target.resolvingSymlinksInPath().standardizedFileURL.path
+        guard let first = urls.first, urls.allSatisfy({ url in
+            guard FileOperations.exists(url) else { return false }
+            let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values?.isDirectory == true, values?.isSymbolicLink != true else { return true }
+            let source = url.resolvingSymlinksInPath().standardizedFileURL.path
+            return destination != source && !destination.hasPrefix(source == "/" ? "/" : source + "/")
+        }) else { return nil }
+
+        let modifiers = testingDragModifiers ?? NSEvent.modifierFlags
+        let copy = modifiers.contains(.option)
+        let move = modifiers.contains(.command)
+        let link = modifiers.contains(.control)
+        let volumeSource = urls.first { !FileOperations.sameVolume($0, target) } ?? first
+        var mode = FileOperations.dropMode(source: volumeSource, target: target, copy: copy, move: move, link: link)
+        let sourceMask = sender.draggingSourceOperationMask
+        // A copy-only sender can still be dropped on a same-volume folder.
+        if mode == .move, !move, !sourceMask.contains(.move), sourceMask.contains(.copy) { mode = .copy }
+        let operation: NSDragOperation = switch mode {
+        case .copy, .duplicate: .copy
+        case .move: .move
+        case .link: .link
+        }
+        guard sourceMask.contains(operation) else { return nil }
+        if mode == .move, urls.contains(where: {
+            $0.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path == destination
+        }) { return nil }
+        return (urls, mode, operation)
     }
 
-    private func dragFeedback(_ sender: NSDraggingInfo, target: URL) -> NSDragOperation {
-        guard !explorer.busy, explorer.permits(target), let first = dropURLs(sender).first else { return [] }
-        let mode = dropMode(first, target: target)
-        let title = switch mode {
+    private func showDragNotice(_ message: String, on surface: NSView) {
+        let previous = notice.stringValue
+        let original = dragNotice.flatMap { $0.displayed == previous ? $0.previous : nil } ?? previous
+        dragNotice = (original, message)
+        dragNoticeSurface = surface
+        notice.stringValue = message
+    }
+
+    private func clearDragNotice(on surface: NSView? = nil) {
+        guard let dragNotice, surface == nil || dragNoticeSurface === surface else { return }
+        if notice.stringValue == dragNotice.displayed { notice.stringValue = dragNotice.previous }
+        self.dragNotice = nil
+        dragNoticeSurface = nil
+    }
+
+    private func dragFeedback(_ sender: NSDraggingInfo, target: URL, on surface: NSView) -> NSDragOperation {
+        guard let drop = folderDrop(sender, target: target) else {
+            clearDragNotice(on: surface)
+            return []
+        }
+        let title = switch drop.mode {
         case .copy, .duplicate: "Копировать"
         case .move: "Переместить"
         case .link: "Создать ссылку"
         }
-        notice.stringValue = "\(title) → \(target.lastPathComponent)"
-        switch mode {
-        case .copy, .duplicate: return .copy
-        case .move: return .move
-        case .link: return .link
-        }
+        showDragNotice("\(title) → \(target.lastPathComponent)", on: surface)
+        return drop.operation
     }
 
     private func acceptDrop(_ sender: NSDraggingInfo, at target: URL) -> Bool {
-        let urls = dropURLs(sender)
-        guard let first = urls.first, explorer.permits(target), !explorer.busy else { return false }
-        transfer(urls, to: target, mode: dropMode(first, target: target))
+        guard let drop = folderDrop(sender, target: target) else { return false }
+        transfer(drop.urls, to: target, mode: drop.mode)
         return true
     }
 
@@ -2321,18 +2671,22 @@ extension BrowserWindow {
     func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo,
                    proposedRow row: Int, proposedDropOperation operation: NSTableView.DropOperation) -> NSDragOperation {
         if let archive = archiveDropDestination(row, operation: operation) {
-            guard !archiveDropSources(info, target: archive).isEmpty else { return [] }
-            notice.stringValue = "Добавить в ZIP → \(archive.lastPathComponent)"
+            guard !archiveDropSources(info, target: archive).isEmpty else {
+                clearDragNotice(on: tableView)
+                return []
+            }
+            showDragNotice("Добавить в ZIP → \(archive.lastPathComponent)", on: tableView)
             return .copy
         }
         if operation != .on || !tab.items.indices.contains(row) || !tab.items[row].folder {
             tableView.setDropRow(-1, dropOperation: .on)
         }
-        return dragFeedback(info, target: tableDestination(row, operation: operation))
+        return dragFeedback(info, target: tableDestination(row, operation: operation), on: tableView)
     }
 
     func tableView(_ tableView: NSTableView, acceptDrop info: any NSDraggingInfo,
                    row: Int, dropOperation: NSTableView.DropOperation) -> Bool {
+        defer { clearDragNotice(on: tableView) }
         if let archive = archiveDropDestination(row, operation: dropOperation) {
             let sources = archiveDropSources(info, target: archive)
             guard !sources.isEmpty else { return false }
@@ -2342,16 +2696,60 @@ extension BrowserWindow {
         return acceptDrop(info, at: tableDestination(row, operation: dropOperation))
     }
 
+    private func treeDropNode(_ outlineView: NSOutlineView, at info: any NSDraggingInfo) -> TreeNode? {
+        guard outlineView.window === info.draggingDestinationWindow else { return nil }
+        let point = outlineView.convert(info.draggingLocation, from: nil)
+        guard outlineView.visibleRect.contains(point) else { return nil }
+        let row = outlineView.row(at: point)
+        guard row >= 0, let node = outlineView.item(atRow: row) as? TreeNode, node.kind != .missing else { return nil }
+        return node
+    }
+
+    private func trashDropOperation(_ info: NSDraggingInfo) -> NSDragOperation {
+        let mask = info.draggingSourceOperationMask
+        guard mask.contains(.move) || mask.contains(.delete), canDelete(dropURLs(info)) else { return [] }
+        return mask.contains(.move) ? .move : .delete
+    }
+
     func outlineView(_ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo,
-                     proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
-        guard let target = (item as? TreeNode)?.url else { return [] }
-        outlineView.setDropItem(item, dropChildIndex: NSOutlineViewDropOnItemIndex)
-        return dragFeedback(info, target: target)
+                     proposedItem _: Any?, proposedChildIndex _: Int) -> NSDragOperation {
+        // AppKit can propose inserting a child under the parent when the pointer is near a row edge.
+        // File transfers always target the folder row under the pointer.
+        let proposed = treeDropNode(outlineView, at: info)
+        if let node = proposed, node.kind == .trash {
+            tree.hover(on: nil)
+            let operation = trashDropOperation(info)
+            if operation.isEmpty { clearDragNotice(on: outlineView) }
+            else {
+                showDragNotice("Переместить в Корзину", on: outlineView)
+                outlineView.setDropItem(node, dropChildIndex: NSOutlineViewDropOnItemIndex)
+            }
+            return operation
+        }
+        guard let node = proposed, let target = node.url else {
+            tree.hover(on: nil)
+            clearDragNotice(on: outlineView)
+            return []
+        }
+        let operation = dragFeedback(info, target: target, on: outlineView)
+        tree.hover(on: operation.isEmpty ? nil : node)
+        if !operation.isEmpty { outlineView.setDropItem(node, dropChildIndex: NSOutlineViewDropOnItemIndex) }
+        return operation
     }
 
     func outlineView(_ outlineView: NSOutlineView, acceptDrop info: any NSDraggingInfo,
                      item: Any?, childIndex index: Int) -> Bool {
-        guard let target = (item as? TreeNode)?.url else { return false }
+        tree.hover(on: nil)
+        defer { clearDragNotice(on: outlineView) }
+        guard index == NSOutlineViewDropOnItemIndex, let approved = item as? TreeNode,
+              let node = treeDropNode(outlineView, at: info), node === approved else { return false }
+        if node.kind == .trash {
+            guard !trashDropOperation(info).isEmpty else { return false }
+            do { deleteItems(try dropURLs(info).map(FileOperations.deletionTarget), permanently: false) }
+            catch { showError(error); return false }
+            return true
+        }
+        guard let target = node.url else { return false }
         return acceptDrop(info, at: target)
     }
 }

@@ -2,6 +2,47 @@ import AppKit
 import CoreServices
 import UniformTypeIdentifiers
 
+final class PinnedEditor {
+    private let defaults: UserDefaults
+    private let key = "openWith.pinnedApplication"
+    private var scopedURL: URL?
+    private(set) var url: URL?
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        guard let record = defaults.dictionary(forKey: key), let path = record["path"] as? String else { return }
+        url = URL(fileURLWithPath: path, isDirectory: true)
+        var stale = false
+        if let bookmark = record["bookmark"] as? Data,
+           let restored = try? URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI, .withoutMounting],
+                                   relativeTo: nil, bookmarkDataIsStale: &stale) {
+            use(restored)
+            if stale || restored.path != path { save(restored) }
+        }
+    }
+
+    func set(_ application: URL?) {
+        use(application)
+        if let application { save(application) }
+        else { defaults.removeObject(forKey: key) }
+    }
+
+    private func use(_ application: URL?) {
+        let previous = scopedURL
+        scopedURL = application?.startAccessingSecurityScopedResource() == true ? application : nil
+        previous?.stopAccessingSecurityScopedResource()
+        url = application
+    }
+
+    private func save(_ application: URL) {
+        var record: [String: Any] = ["path": application.path]
+        record["bookmark"] = try? application.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess])
+        defaults.set(record, forKey: key)
+    }
+
+    deinit { scopedURL?.stopAccessingSecurityScopedResource() }
+}
+
 struct DocumentApplications {
     let candidates: (URL) -> [URL]
     let accepts: (URL, URL) -> Bool

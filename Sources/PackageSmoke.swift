@@ -3,7 +3,27 @@ import ZIPFoundation
 
 // Exercise the distributed binary with an isolated preference domain and files created inside its sandbox.
 final class PackageSmoke {
-    private let root: URL
+    // Reuse a UUID across real UI launches without changing the user's tabs, grants or pinned editor.
+    static func pinnedOpenFixture(session: UUID) throws -> ExplorerApplication {
+        let name = "provodnik-pin-" + session.uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
+            .resolvingSymlinksInPath().standardizedFileURL
+        if !FileManager.default.fileExists(atPath: root.path) {
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+            for label in ["A", "B", "C", "D", "E", "F"] {
+                let file = root.appendingPathComponent("PIN-" + label + ".txt")
+                try Data("Документ \(label) · \(session.uuidString)\n".utf8).write(to: file)
+            }
+        }
+        guard let defaults = UserDefaults(suiteName: "dev.rockot.provodnik." + name) else {
+            throw Failure("No isolated preferences for PIN acceptance")
+        }
+        print("PIN fixture · \(root.path) · PID \(ProcessInfo.processInfo.processIdentifier)")
+        fflush(stdout)
+        return try ExplorerApplication(defaults: defaults, storage: root.appendingPathComponent(".journal"), testRoot: root)
+    }
+
+    let root: URL
     private let defaultsName = "dev.rockot.provodnik.package-check." + UUID().uuidString
     private let files = FileManager.default
     private let payload = Data("Контрольный файл проверки ZIP\n".utf8)
@@ -11,10 +31,12 @@ final class PackageSmoke {
     private var inbound: URL { root.appendingPathComponent("Входящие", isDirectory: true) }
     private var control: URL { project.appendingPathComponent("Контроль.txt") }
 
-    private struct Failure: LocalizedError {
+    struct Failure: LocalizedError {
         let errorDescription: String?
         init(_ message: String) { errorDescription = message }
     }
+
+    init(advancedRoot: URL) { root = advancedRoot }
 
     init() throws {
         root = FileManager.default.temporaryDirectory
@@ -97,6 +119,12 @@ final class PackageSmoke {
         guard let view = explorer.windows.first, let window = view.window else { throw Failure("No AppKit window") }
         view.navigate(project)
         try wait("fixture file") { view.tab.items.contains { $0.name == control.lastPathComponent } }
+        let visibleKeys = (0..<view.tree.numberOfRows).compactMap { (view.tree.item(atRow: $0) as? TreeNode)?.key }
+        guard visibleKeys.contains("trash"), visibleKeys.contains("computer"),
+              !visibleKeys.contains("icloud"), !visibleKeys.contains(where: { $0.hasPrefix("google:") }) else {
+            throw Failure("Unexpected Places rows in the profile without cloud providers")
+        }
+        print("PASS · packaged Places without cloud providers")
         sendKey("t", code: 17, modifiers: .command, in: window, app: app)
         guard view.tabs.count == 2, view.active == 1, view.tab.location.path == project.path else {
             throw Failure("⌘T did not open the second tab")
@@ -146,8 +174,264 @@ final class PackageSmoke {
         }
         try checkArchiveCommands(in: view, explorer: explorer, app: app)
         try checkExtractionAndProperties(in: view, explorer: explorer, app: app)
+        try checkTableToTreeDrop(in: view, explorer: explorer, app: app, window: window)
+        try checkSharing(in: view, explorer: explorer, app: app, window: window)
         print("PASS · exact bundle \(Bundle.main.bundlePath)")
         print("PASS · two tabs, AppKit tree menu, Esc cancelled deletion, sandboxed ZIP creation and append with Undo")
+    }
+
+    private func checkSharing(in view: BrowserWindow, explorer: ExplorerApplication,
+                              app: NSApplication, window: NSWindow) throws {
+        let destination = SharingDestination.telegramDesktop
+        let application = try shareApplication(identifier: destination.rawValue, name: "Telegram Test")
+        let unsupported = try shareApplication(identifier: "dev.rockot.unsupported", name: "Unsupported Test")
+        let second = project.appendingPathComponent("Второй файл.txt")
+        try payload.write(to: second)
+        view.navigate(project)
+        try wait("Share fixture") { view.tab.items.contains { $0.url.path == second.path } }
+        window.makeFirstResponder(view.table)
+        view.table.deselectAll(nil)
+        guard !view.enabled(.share) else { throw Failure("Sharing was enabled without a selected file") }
+        guard let controlRow = view.tab.items.firstIndex(where: { $0.url.path == control.path }),
+              let secondRow = view.tab.items.firstIndex(where: { $0.url.path == second.path }) else {
+            throw Failure("Share fixture rows were missing")
+        }
+        guard destination.matches(application) else { throw Failure("The packaged app could not read the test application bundle") }
+
+        var launches: [(application: URL, files: [URL])] = []
+        let applicationServices = explorer.documentApplications
+        explorer.documentApplications = DocumentApplications(candidates: applicationServices.candidates,
+                                                               accepts: applicationServices.accepts) { files, application, finish in
+            launches.append((application, files))
+            finish(nil)
+        }
+        defer {
+            explorer.documentApplications = applicationServices
+            view.testingFilePicker = nil
+            view.testingAlert = nil
+        }
+        var pickerOpened = false
+        view.testingFilePicker = { _, complete in
+            pickerOpened = true
+            complete(nil)
+        }
+        view.perform(.configureShare)
+        try wait("settings sheet for sharing") { window.attachedSheet != nil }
+        guard let settings = window.attachedSheet else { throw Failure("Sharing settings have no native sheet") }
+        try wait("Add Application button ready") { settings.defaultButtonCell?.controlView is NSButton }
+        guard let add = settings.defaultButtonCell?.controlView as? NSButton,
+              add.title == "Добавить приложение…" else { throw Failure("Wrong default sharing action") }
+        add.performClick(nil)
+        try wait("file picker opened after confirming the sharing settings") {
+            pickerOpened && window.attachedSheet == nil
+        }
+        guard explorer.defaults.string(forKey: destination.preferenceKey) == nil else {
+            throw Failure("The cancelled picker added an application")
+        }
+        view.testingFilePicker = { _, complete in complete(application) }
+        view.chooseSharingApplication()
+        view.chooseSharingApplication()
+        guard explorer.defaults.string(forKey: destination.preferenceKey) == application.path else {
+            throw Failure("The added application was not saved")
+        }
+
+        view.table.selectRowIndexes(IndexSet(integer: controlRow), byExtendingSelection: false)
+        guard let single = view.context(controlRow)?.item(withTitle: Command.share.title)?.submenu as? SharingMenu,
+              single.files.map(\.path) == [control.path], single.systemItem.isEnabled,
+              let singleSend = single.item(withTitle: destination.title), let singleAction = singleSend.action else {
+            throw Failure("One selected file has no native or Telegram destination")
+        }
+        guard app.sendAction(singleAction, to: singleSend.target, from: singleSend),
+              launches.count == 1, launches[0].application.path == application.path,
+              launches[0].files.allSatisfy(\.isFileURL),
+              launches[0].files.map(\.path) == [control.path] else {
+            throw Failure("The packaged app did not dispatch the selected file")
+        }
+
+        let rows = IndexSet([controlRow, secondRow])
+        view.table.selectRowIndexes(rows, byExtendingSelection: false)
+        let fileMenu = app.mainMenu?.item(withTitle: "Файл")?.submenu
+            ?? app.mainMenu?.items.compactMap(\.submenu).first { $0.title == "Файл" }
+        guard let fileMenu else { throw Failure("File menu not available for sharing") }
+        explorer.menuNeedsUpdate(fileMenu)
+        guard let group = fileMenu.item(withTitle: Command.share.title)?.submenu as? SharingMenu,
+              group.files.map(\.path) == rows.map({ view.tab.items[$0].url.path }),
+              group.items.filter({ $0.title == destination.title }).count == 1,
+              let groupSend = group.item(withTitle: destination.title), let groupAction = groupSend.action else {
+            throw Failure("The File menu did not capture the selected files")
+        }
+        view.activateTab(0)
+        view.navigate(inbound)
+        guard app.sendAction(groupAction, to: groupSend.target, from: groupSend),
+              launches.count == 2, launches[1].application.path == application.path,
+              launches[1].files.allSatisfy(\.isFileURL),
+              launches[1].files.map(\.path) == group.files.map(\.path) else {
+            throw Failure("Sharing after changing tabs dispatched the wrong files")
+        }
+        let changed = project.appendingPathComponent("Прежний второй файл.txt")
+        try files.moveItem(at: second, to: changed)
+        try payload.write(to: second)
+        group.menuNeedsUpdate(group)
+        _ = app.sendAction(groupAction, to: groupSend.target, from: groupSend)
+        guard !group.systemItem.isEnabled, !groupSend.isEnabled, launches.count == 2 else {
+            throw Failure("A substitute file was offered for sharing")
+        }
+        try files.removeItem(at: second)
+        try files.moveItem(at: changed, to: second)
+
+        func projectTreeRow() -> Int? {
+            (0..<view.tree.numberOfRows).first {
+                (view.tree.item(atRow: $0) as? TreeNode)?.url?.path == project.path
+            }
+        }
+        try wait("Share fixture project in the tree") { projectTreeRow() != nil }
+        guard let projectRow = projectTreeRow(),
+              let folder = view.treeContext(projectRow)?.item(withTitle: Command.share.title)?.submenu as? SharingMenu,
+              folder.files.map(\.path) == [project.path] else {
+            throw Failure("The tree sharing item did not capture the folder")
+        }
+        folder.menuNeedsUpdate(folder)
+        guard folder.systemItem.isEnabled, folder.item(withTitle: destination.title) == nil else {
+            throw Failure("The folder should be available to macOS sharing services only")
+        }
+        try files.removeItem(at: application)
+        single.menuNeedsUpdate(single)
+        _ = app.sendAction(singleAction, to: singleSend.target, from: singleSend)
+        guard single.systemItem.isEnabled, !singleSend.isEnabled, launches.count == 2 else {
+            throw Failure("An absent application was offered for sharing")
+        }
+
+        var rejected = false
+        view.testingAlert = { alert in
+            rejected = alert.informativeText.contains("Unsupported Test")
+            return .alertFirstButtonReturn
+        }
+        view.testingFilePicker = { _, complete in complete(unsupported) }
+        view.chooseSharingApplication()
+        guard rejected, explorer.defaults.string(forKey: destination.preferenceKey) == application.path else {
+            throw Failure("An unsupported application replaced the existing pin")
+        }
+        view.testingAlert = { alert in
+            guard alert.buttons.count == 3, alert.buttons[1].title == "Убрать «\(destination.title)»" else {
+                return .alertThirdButtonReturn
+            }
+            return .alertSecondButtonReturn
+        }
+        view.perform(.configureShare)
+        guard explorer.defaults.string(forKey: destination.preferenceKey) == nil,
+              view.shareMenuItem(for: [control]).submenu?.item(withTitle: destination.title) == nil,
+              try Data(contentsOf: control) == payload, try Data(contentsOf: second) == payload else {
+            throw Failure("Removing the pin changed the files or left a duplicate destination")
+        }
+        print("PASS · packaged Share menu, native file URLs, pinned Telegram dispatch, cancellation and stale targets")
+    }
+
+    private func shareApplication(identifier: String, name: String) throws -> URL {
+        let app = root.appendingPathComponent(name + ".app", isDirectory: true)
+        let contents = app.appendingPathComponent("Contents", isDirectory: true)
+        let binaries = contents.appendingPathComponent("MacOS", isDirectory: true)
+        try files.createDirectory(at: binaries, withIntermediateDirectories: true)
+        let info = try PropertyListSerialization.data(fromPropertyList: [
+            "CFBundleIdentifier": identifier, "CFBundleExecutable": "Test",
+            "CFBundleName": name, "CFBundlePackageType": "APPL"
+        ], format: .xml, options: 0)
+        try info.write(to: contents.appendingPathComponent("Info.plist"))
+        let executable = binaries.appendingPathComponent("Test")
+        try Data("#!/bin/sh\nexit 1\n".utf8).write(to: executable)
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        return app
+    }
+
+    func checkTableToTreeDrop(in view: BrowserWindow, explorer: ExplorerApplication,
+                                     app: NSApplication, window: NSWindow) throws {
+        let sourceMaterials = inbound.appendingPathComponent("Материалы", isDirectory: true)
+        let targetMaterials = project.appendingPathComponent("Материалы", isDirectory: true)
+        let marker = sourceMaterials.appendingPathComponent("Соседняя папка.txt")
+        let markerBytes = Data("Остаётся на месте\n".utf8)
+        let source = inbound.appendingPathComponent("Смета.csv")
+        let destination = targetMaterials.appendingPathComponent(source.lastPathComponent)
+        try files.createDirectory(at: sourceMaterials, withIntermediateDirectories: false)
+        try files.createDirectory(at: targetMaterials, withIntermediateDirectories: false)
+        try markerBytes.write(to: marker)
+        try payload.write(to: source)
+
+        func checkDisk(moved: Bool) throws {
+            let present = moved ? destination : source
+            let absent = moved ? source : destination
+            guard try Data(contentsOf: present) == payload, !FileOperations.exists(absent),
+                  try Data(contentsOf: marker) == markerBytes,
+                  !FileOperations.exists(project.appendingPathComponent(source.lastPathComponent)),
+                  !FileOperations.exists(root.appendingPathComponent(sourceMaterials.lastPathComponent)) else {
+                throw Failure("DND-02 changed the wrong item or folder")
+            }
+        }
+
+        view.navigate(inbound)
+        try wait("DND-02 source") { view.tab.items.contains { $0.url.path == source.path } }
+        func treeNode(_ folder: URL) -> TreeNode? {
+            (0..<view.tree.numberOfRows).lazy.compactMap { view.tree.item(atRow: $0) as? TreeNode }
+                .first { $0.url?.path == folder.path }
+        }
+        try wait("DND-02 parents in tree") { treeNode(inbound) != nil && treeNode(project) != nil }
+        guard let sourceParent = treeNode(inbound), let targetParent = treeNode(project),
+              let row = view.tab.items.firstIndex(where: { $0.url.path == source.path }) else {
+            throw Failure("DND-02 fixture is missing")
+        }
+        view.tree.expandItem(sourceParent)
+        view.tree.expandItem(targetParent)
+        try wait("DND-02 both Materials rows") { treeNode(sourceMaterials) != nil && treeNode(targetMaterials) != nil }
+        guard let target = treeNode(targetMaterials) else { throw Failure("DND-02 target row is missing") }
+        window.makeFirstResponder(view.table)
+        view.table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        guard view.table.selectedRowIndexes == IndexSet(integer: row),
+              let writer = view.table.dataSource?.tableView?(view.table, pasteboardWriterForRow: row) else {
+            throw Failure("DND-02 selected file did not supply a pasteboard item")
+        }
+        let info = DropInfo(window: window, writers: [writer])
+        let targetRow = view.tree.row(forItem: target)
+        guard targetRow >= 0 else { throw Failure("DND-02 target is outside the outline") }
+        view.tree.scrollRowToVisible(targetRow)
+        let rect = view.tree.rect(ofRow: targetRow)
+        info.draggingLocation = view.tree.convert(NSPoint(x: rect.midX, y: rect.minY + 2), to: nil)
+
+        var result: OperationResult?
+        view.testingDragModifiers = []
+        view.testingResult = { result = $0 }
+        defer { view.testingDragModifiers = nil; view.testingResult = nil }
+        let onItem = NSOutlineViewDropOnItemIndex
+        let earlierNotice = view.notice.stringValue
+        let earlierUndo = explorer.undoAvailable
+        let feedback = view.outlineView(view.tree, validateDrop: info, proposedItem: targetParent, proposedChildIndex: 0)
+        guard feedback == .move, view.notice.stringValue.contains(target.title),
+              !view.outlineView(view.tree, acceptDrop: info, item: targetParent, childIndex: onItem) else {
+            throw Failure("DND-02 highlighted or accepted the parent instead of the row under the pointer")
+        }
+        try checkDisk(moved: false)
+        guard view.outlineView(view.tree, validateDrop: info, proposedItem: target, proposedChildIndex: onItem) == .move else {
+            throw Failure("DND-02 did not advertise a valid destination before cancellation")
+        }
+        view.tree.draggingExited(info)
+        guard view.notice.stringValue == earlierNotice, explorer.undoAvailable == earlierUndo, result == nil else {
+            throw Failure("Cancelling the packaged drop did not restore its previous state")
+        }
+        try checkDisk(moved: false)
+        guard view.outlineView(view.tree, validateDrop: info, proposedItem: target, proposedChildIndex: onItem) == .move else {
+            throw Failure("DND-02 rejected a fresh drop after cancellation")
+        }
+        guard view.outlineView(view.tree, acceptDrop: info, item: target, childIndex: onItem) else {
+            throw Failure("DND-02 rejected the Materials row under the pointer")
+        }
+        try wait("DND-02 transfer finished") { result != nil && !explorer.busy }
+        guard result?.errors.isEmpty == true, result?.completed.map(\.path) == [destination.path] else {
+            throw Failure("DND-02 did not move the selected file to the exact target")
+        }
+        try checkDisk(moved: true)
+        result = nil
+        sendKey("z", code: 6, modifiers: .command, in: window, app: app)
+        try wait("DND-02 Undo finished") { result != nil && !explorer.busy }
+        guard result?.errors.isEmpty == true else { throw Failure("DND-02 Undo failed") }
+        try checkDisk(moved: false)
+        print("PASS · packaged DND-02 synthetic AppKit cancellation, drop, disk and one Command-Z")
     }
 
     private func checkExtractionAndProperties(in view: BrowserWindow, explorer: ExplorerApplication, app: NSApplication) throws {
@@ -250,15 +534,15 @@ final class PackageSmoke {
         else { throw Failure("Packaged Undo didn't remove only the created ZIP") }
     }
 
-    private func wait(_ label: String, until condition: () -> Bool) throws {
-        let deadline = Date().addingTimeInterval(8)
+    func wait(_ label: String, timeout: TimeInterval = 8, until condition: () -> Bool) throws {
+        let deadline = Date().addingTimeInterval(timeout)
         while !condition() {
             guard Date() < deadline else { throw Failure("Timed out: " + label) }
             RunLoop.current.run(until: Date().addingTimeInterval(0.02))
         }
     }
 
-    private func sendKey(_ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [],
+    func sendKey(_ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [],
                          in window: NSWindow, app: NSApplication) {
         guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
                                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,

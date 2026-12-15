@@ -12,6 +12,7 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     var busy = false
     var undoAvailable = false
     var redoAvailable = false
+    var mountedVolumes = SidebarVolume.mounted
     var favorites: [URL]
     var hidden: Bool
     var keyMonitor: Any?
@@ -19,11 +20,14 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     var testingAccess: ((URL) -> Bool)?
     var quitForTest: (() -> Void)?
     var documentApplications = DocumentApplications.system
+    let pinnedEditor: PinnedEditor
     private weak var fileMenu: NSMenu?
+    private weak var pinnedFileMenuItem: NSMenuItem?
 
     init(defaults: UserDefaults = .standard, storage: URL? = nil, testRoot: URL? = nil,
          hook: @escaping FileOperations.Hook = { _, _ in }) throws {
         self.defaults = defaults
+        pinnedEditor = PinnedEditor(defaults: defaults)
         self.testRoot = testRoot
         access = AccessStore(defaults: defaults)
         let base = storage ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -38,18 +42,29 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let center = NSWorkspace.shared.notificationCenter
+        for change in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
+            center.addObserver(self, selector: #selector(volumesChanged), name: change, object: nil)
+        }
         buildMenu()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
             return self.route(event) ? nil : event
         }
         let saved = defaults.array(forKey: "tabs") as? [String] ?? []
-        let restore = saved.map { URL(fileURLWithPath: $0) }
+        let restore = saved.map { value in
+            if let url = URL(string: value), FinderTrash.contains(url) { return url }
+            return URL(fileURLWithPath: value)
+        }
         let primary = makeWindow(locations: restore, active: defaults.integer(forKey: "activeTab"))
         NSApp.activate(ignoringOtherApps: true)
         if access.locations.isEmpty && testRoot == nil { primary.chooseAccess() }
         else if files.hasExtractionRecovery { recover(in: primary, completeMove: false) }
         else { checkRecovery(in: primary) }
+    }
+
+    @objc private func volumesChanged() {
+        DispatchQueue.main.async { self.windows.forEach { $0.rebuildTree() } }
     }
 
     var front: BrowserWindow? {
@@ -81,6 +96,7 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     func permits(_ url: URL) -> Bool {
+        guard url.isFileURL else { return false }
         let resolved = url.resolvingSymlinksInPath().standardizedFileURL
         if let testRoot {
             return (resolved.path == testRoot.path || resolved.path.hasPrefix(testRoot.path + "/"))
@@ -123,10 +139,11 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
                 self.undoAvailable = canUndo
                 self.redoAvailable = canRedo
                 onCompletion?(result)
+                let changed = result.changedDirectories.union(result.removedDirectories.map { $0.deletingLastPathComponent() })
                 self.windows.forEach {
                     $0.relocateDeletedTabs(result.removedDirectories)
                     $0.refreshTabs()
-                    for directory in result.removedDirectories { $0.refreshTreeBranch(at: directory.deletingLastPathComponent()) }
+                    for directory in changed { $0.refreshTreeBranch(at: directory) }
                 }
                 view?.finish(result)
                 if recovery, let view { self.checkRecovery(in: view) }
@@ -194,7 +211,8 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
         section("Проводник", commands: [.quit])
         section("Файл", commands: [.newWindow, .newTab, .close, nil, .choose, nil, .open, .openWith, .openInNewTab,
-                                   .createZIP, .addToZIP, .extractZIP, .newFolder, .newFile, .rename, .trash, .delete, nil, .properties])
+                                   .createZIP, .addToZIP, .extractZIP, .newFolder, .newFile, .rename, .trash, .delete,
+                                   nil, .share, .configureShare, .properties])
         section("Правка", commands: [.undo, .redo, nil, .cut, .copy, .copyPath, .paste, .movePaste, .duplicate,
                                      nil, .selectAll, .deselect])
         section("Переход", commands: [.back, .forward, .up, .address, .search, nil, .nextTab, .prevTab])
@@ -203,10 +221,20 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        guard menu === fileMenu, let item = menu.item(withTitle: Command.openWith.title) else { return }
-        let index = menu.index(of: item)
-        menu.removeItem(at: index)
-        menu.insertItem(front?.openWithMenuItem() ?? menuItem(.openWith), at: index)
+        guard menu === fileMenu else { return }
+        let window = front
+        if let item = pinnedFileMenuItem, item.menu === menu { menu.removeItem(item) }
+        for (command, replacement) in [(Command.openWith, window?.openWithMenuItem()),
+                                       (.share, window?.shareMenuItem())] {
+            guard let item = menu.item(withTitle: command.title) else { continue }
+            let index = menu.index(of: item)
+            menu.removeItem(at: index)
+            menu.insertItem(replacement ?? menuItem(command), at: index)
+        }
+        if let quick = window?.pinnedOpenMenuItem(), let openWith = menu.item(withTitle: Command.openWith.title) {
+            menu.insertItem(quick, at: menu.index(of: openWith))
+            pinnedFileMenuItem = quick
+        }
     }
 
     func menuItem(_ command: Command) -> NSMenuItem {
