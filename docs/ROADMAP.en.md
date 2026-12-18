@@ -10,7 +10,15 @@
 
 On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 acceptance scenarios for items 2, 6, 9, 28 and 50, all three regression suites and the ZIP smoke test. The user verified two Option press-and-release cycles in the open menus for a pair of files and a sidebar folder. [Acceptance results](iterations/0.2-09-results.md)
 
-The next proposed item is **51, macOS Services for showing a file or opening a folder in Provodnik**. [Iteration plan](iterations/0.2-11.md)
+## Which features are approved for the next three iterations?
+
+On December 18, 2026, the agreed order was **51 → 21 → 53**. Versions below are targets. Implementation has not started. The isolated [AppKit suite](../tests/planned/README.md) passed its control on 0.2.8. Its 25 feature checks exposed the missing behavior. The [three development commands](../GOAL.md) are ready for separate runs.
+
+| Priority and target version | What users will be able to do | Acceptance plan and baseline |
+|---|---|---|
+| 1. Item 51 · 0.2.9 | Reveal a file or open a folder from other apps, reusing a matching tab or creating a new one. | [12 cases](iterations/0.2-11.md) · [Results](iterations/0.2-11-results.md) |
+| 2. Item 21 · 0.2.10 | Save per-folder column layouts and sorting, fit widths, set defaults, apply to descendants and reset. | [14 cases](iterations/0.2-12.md) · [Results](iterations/0.2-12-results.md) |
+| 3. Item 53 · 0.2.11 | Manage tabs from their context menus, restore the last 20 closed tabs and customize each tab. | [18 cases](iterations/0.2-13.md) · [Results](iterations/0.2-13-results.md) |
 
 ## Next work and acceptance
 
@@ -40,7 +48,7 @@ Item 49 passed all 12 cases, its independent control, three regression suites an
 
 ## Navigation, views, and search
 
-11. Duplicate tabs and windows.
+11. Duplicate tabs and windows. Item 53 covers tab duplication and opening or moving one tab into another window. Duplicating an entire window is separate.
 12. Save and restore named sets of tabs.
 13. Add a dedicated Home shortcut.
 14. Reorder pinned folders.
@@ -50,7 +58,7 @@ Item 49 passed all 12 cases, its independent control, three regression suites an
 18. Show regular files in the tree.
 19. Toggle filename extensions.
 20. Add List, Icons, and Gallery views alongside the file table.
-21. Save view, sorting, and size settings per folder.
+21. **Remember folder views.** Save column widths, order, visibility, sort key and direction locally. Share the view across tabs for the same folder and keep scroll position and selection independent. Keep separate settings for search and Trash. Support the additional view modes once item 20 is implemented.
 22. Configure the tree and toolbar, including section order, visibility, row density, and button labels.
 23. Add a persistent details pane with previews, permissions, and EXIF metadata.
 24. Search with Spotlight by name, type, and date. Keep the existing directory scan for locations without an index.
@@ -98,4 +106,9 @@ Item 49 passed all 12 cases, its independent control, three regression suites an
 
 ## macOS Services
 
-51. **Show in Provodnik / Open in Provodnik.** Planned for iteration 0.2-11, pending plan approval. Bundle both Services with the app. For a local file, open its parent and select the exact file. For a folder, show its contents in the active tab. Verify the signed ZIP on another Mac, including service discovery and both actions. Record how Finder, TextEdit and the Codex local-file menu expose the Services. [Full plan and twelve acceptance scenarios](iterations/0.2-11.md)
+51. **Show in Provodnik / Open in Provodnik.** Bundle both Services with the app. For a local file, reveal the exact row in its parent. For a folder, show its contents. Activate the existing tab for that folder or open a new tab, preserving unrelated work. Check Finder, TextEdit, Codex and installation on a second Mac.
+
+## Distribution and tab management
+
+52. Reserved for a proposed DMG installer, outside the three approved iterations.
+53. **Tab context menu.** Stage 53.1 covers actions on the clicked tab, including opening, duplicating, moving, refreshing, copying its path, Quick Access, Finder, Terminal and restoring up to 20 closed tabs. The only group close commands are Close Other Tabs and Close All Tabs. Stage 53.2 adds pinning, independent navigation locks, custom labels and colors. Mass closing preserves pinned tabs. Verify persistence after restart.
