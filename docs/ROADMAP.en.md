@@ -12,7 +12,7 @@ On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 accep
 
 ## Which features are approved for the next three iterations?
 
-On December 18, 2026, the agreed order was **51 → 21 → 53**. Versions below are targets. Implementation has not started. The isolated [AppKit suite](../tests/planned/README.md) passed its control on 0.2.8. Its 25 feature checks exposed the missing behavior. The [three development commands](../GOAL.md) are ready for separate runs.
+On December 18, 2026, the agreed order was **51 → 21 → 53**. Versions below are targets. Item 51 is implemented in the signed 0.2.9 candidate (`9c060b5`), with 10 of 12 scenarios confirmed. Three regression suites, the advanced menu check and both Finder calls from the unpacked ZIP passed. The Codex link menu and installation on a second Mac still need confirmation. Items 21 and 53 await separate approval to start. The isolated [AppKit suite](../tests/planned/README.md) passed its control on 0.2.8. Its 25 feature checks exposed the missing behavior. The [three development commands](../GOAL.md) are ready for separate runs.
 
 | Priority and target version | What users will be able to do | Acceptance plan and baseline |
 |---|---|---|
@@ -106,7 +106,7 @@ Item 49 passed all 12 cases, its independent control, three regression suites an
 
 ## macOS Services
 
-51. **Show in Provodnik / Open in Provodnik.** Bundle both Services with the app. For a local file, reveal the exact row in its parent. For a folder, show its contents. Activate the existing tab for that folder or open a new tab, preserving unrelated work. Check Finder, TextEdit, Codex and installation on a second Mac.
+51. **Show in Provodnik / Open in Provodnik.** Implemented in the [0.2.9 candidate](iterations/0.2-11-results.md). Both Services ship in the app. A local file is revealed in its parent. A folder opens to show its contents. A matching tab takes priority over creating a new one. [How to use the Services](USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app)
 
 ## Distribution and tab management
 

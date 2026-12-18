@@ -6,6 +6,10 @@
 
 Provodnik is a native file manager for Apple silicon Macs running macOS 13 Ventura or later. It has a Windows Explorer–inspired layout with a folder tree, a sortable file table, and tabs. The app interface is in Russian. The English guide includes the menu labels you will see in the app.
 
+## How to open folders and reveal files from other apps in the 0.2.9 candidate
+
+The app built from this branch includes two macOS Services. The published 0.2.8 ZIP predates them. Move the candidate to Applications and open it once. In Finder, select one file and choose **Services → Показать в Проводнике** to reveal it without opening it. For one folder, choose **Services → Открыть в Проводнике** to browse its contents. Provodnik reuses a matching tab or adds one. [Text paths and access prompts](docs/USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app) · [Acceptance log](docs/iterations/0.2-11-results.md)
+
 ## What changed in Provodnik 0.2.8
 
 The Rename by Pattern dialog keeps the pattern field and both filename columns visible as you type. If the pattern is invalid, you can still see the original names. Correct it to see the new names and enable **Применить** (Apply).
