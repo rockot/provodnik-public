@@ -75,6 +75,10 @@ extension Trial {
             view.table.scrollRowToVisible(0)
             try valid(show, file.absoluteString)
             try waitFor("repeat did not reveal the file") { visible() }
+            let hiddenFile = b.appendingPathComponent(".скрытый.txt")
+            try valid(show, hiddenFile.absoluteString)
+            try waitFor("individual hidden file not revealed") { exactSelection(view, hiddenFile) }
+            try require(!explorer.hidden, "changed global visibility")
         case "SVC-05":
             let newFolder = root.appendingPathComponent("Новая пустая", isDirectory: true)
             try valid(open, newFolder.absoluteString)

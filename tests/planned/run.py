@@ -15,6 +15,7 @@ def fixture(root):
             (folder / f"{i:02}.txt").write_bytes(b"x" * (i + 1))
         with zipfile.ZipFile(folder / "Я архив.zip", "w") as archive:
             archive.writestr("Маркер.txt", name.encode())
+    (root / "Юг" / "Общие файлы" / ".скрытый.txt").write_bytes(b"hidden")
     (root / "Пустая").mkdir()
     (root / "Новая пустая").mkdir()
     for i in range(21):

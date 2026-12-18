@@ -83,6 +83,7 @@ final class BrowserTab {
     var items: [Entry] = []
     var selected: Set<String> = []
     var revealSelection = false
+    var serviceFile: URL?
     var scroll: NSPoint?
     var query = ""
     var expanded: Set<String> = ["computer"]
@@ -116,6 +117,7 @@ final class BrowserTab {
         items = []
         selected = []
         revealSelection = false
+        serviceFile = nil
         query = ""
         scroll = nil
     }

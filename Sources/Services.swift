@@ -38,7 +38,7 @@ private struct ServiceTarget {
         isFolder = folder
     }
 
-    func validate() throws {
+    func validate(checkDirectory: Bool = true) throws {
         let fm = FileManager.default
         var actual: ObjCBool = false
         guard fm.fileExists(atPath: url.path, isDirectory: &actual) else {
@@ -47,7 +47,7 @@ private struct ServiceTarget {
         guard actual.boolValue == isFolder else {
             throw ServiceFailure(isFolder ? "Для открытия выберите папку." : "Для показа выберите файл.")
         }
-        guard fm.isReadableFile(atPath: directory.path), fm.isExecutableFile(atPath: directory.path) else {
+        if checkDirectory && (!fm.isReadableFile(atPath: directory.path) || !fm.isExecutableFile(atPath: directory.path)) {
             throw ServiceFailure("Нет доступа к содержимому папки «\(directory.lastPathComponent)».")
         }
         if !isFolder && url.lastPathComponent.hasPrefix(".Проводник-") {
@@ -79,7 +79,9 @@ extension ExplorerApplication {
                 try presentServiceTarget(target)
             } else {
                 guard testRoot == nil else { throw ServiceFailure("Папка находится за пределами доступа.") }
-                if FileManager.default.fileExists(atPath: target.url.path) { try target.validate() }
+                // Finder can grant access to the selected file alone. Checking the
+                // parent before the user picks it would prevent the access prompt.
+                if FileManager.default.fileExists(atPath: target.url.path) { try target.validate(checkDirectory: false) }
                 requestServiceAccess(target)
             }
         } catch {
@@ -108,7 +110,8 @@ extension ExplorerApplication {
                 return
             }
             do {
-                guard chosen.resolvingSymlinksInPath().path == target.directory.resolvingSymlinksInPath().path else {
+                guard chosen.resolvingSymlinksInPath().standardizedFileURL.path ==
+                      target.directory.resolvingSymlinksInPath().standardizedFileURL.path else {
                     throw ServiceFailure("Выбрана другая папка. Повторите команду для нужной папки.")
                 }
                 try target.validate()

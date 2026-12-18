@@ -825,6 +825,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         let url = subject.location
         let query = subject.query
         let hidden = explorer.hidden
+        let revealed = subject.serviceFile
         let trash = FinderTrash.contains(url)
         let permitted = trash || explorer.permits(url)
         if !subject.loaded && tab === subject { notice.stringValue = permitted ? "Чтение папки…" : "Выберите папку для доступа" }
@@ -832,7 +833,14 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
             let fetched = Result { () -> [Entry] in
                 if trash { return try FinderTrash.contents(url, query: query, hidden: hidden, token: token) }
                 guard permitted else { throw OperationError.invalid(url) }
-                return try Entry.contents(url, query: query, hidden: hidden, cancelled: { (try? token.check()) == nil })
+                var entries = try Entry.contents(url, query: query, hidden: hidden, cancelled: { (try? token.check()) == nil })
+                // Reveal one explicitly requested hidden file without changing the global filter.
+                if !hidden, query.isEmpty, let revealed,
+                   !entries.contains(where: { $0.name == revealed.lastPathComponent }),
+                   FileManager.default.fileExists(atPath: revealed.path) {
+                    entries.append(Entry(revealed))
+                }
+                return entries
             }
             DispatchQueue.main.async { [weak self, weak subject] in
                 guard let self, let subject, subject.loading === token, subject.location == url else { return }
@@ -865,6 +873,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     }
 
     func revealServiceFile(_ file: URL) {
+        tab.serviceFile = file
         tab.selected = [selectionKey(file)]
         tab.revealSelection = true
         read(tab)
@@ -954,6 +963,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !rendering else { return }
         tab.selected = Set(selected.map(selectionKey))
+        if let file = tab.serviceFile, !tab.selected.contains(selectionKey(file)) { tab.serviceFile = nil }
         updateControls()
         if let panel = QLPreviewPanel.sharedPreviewPanelExists() ? QLPreviewPanel.shared() : nil, panel.isVisible {
             previewURLs = selected
