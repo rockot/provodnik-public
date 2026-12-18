@@ -86,8 +86,14 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     var front: BrowserWindow? {
-        windows.first { $0.window === NSApp.keyWindow } ?? windows.first { $0.window === NSApp.mainWindow }
-            ?? windows.last { $0.window?.isVisible == true }
+        // Services run while the sending application may still own keyboard focus.
+        // Prefer the actual window order to the order in which the user created them.
+        for candidate in [NSApp.keyWindow, NSApp.mainWindow].compactMap({ $0 }) + NSApp.orderedWindows {
+            if let browser = windows.first(where: { $0.window === candidate && candidate.isVisible }) {
+                return browser
+            }
+        }
+        return windows.last { $0.window?.isVisible == true }
     }
 
     @discardableResult

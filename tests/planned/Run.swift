@@ -73,6 +73,8 @@ struct Trial {
         try waitFor("window did not open") { explorer.windows.first?.window?.isVisible == true }
         if id == "SVC-02" || id == "SVC-04" {
             try ready(b)
+            // Check the final viewport, including the status bar and both scrollers.
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
             try require(explorer.windows.count == 1 && view.tab.items.count == 77 &&
                         view.tab.items.contains { $0.name == "Вложенная" }, "wrong cold-start folder or extra window")
             if id == "SVC-02" {

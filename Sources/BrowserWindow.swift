@@ -527,6 +527,10 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         tableScroll.hasVerticalScroller = true
         tableScroll.hasHorizontalScroller = true
         tableScroll.documentView = table
+        let clip = tableScroll.contentView
+        clip.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(tableViewportChanged),
+                                               name: NSView.frameDidChangeNotification, object: clip)
         wrap.addArrangedSubview(tableScroll)
         add(wrap)
         wrap.setContentHuggingPriority(.defaultLow - 1, for: .vertical)
@@ -872,6 +876,23 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         }
     }
 
+    // macOS may add the scrollers after the first layout pass, clipping the last
+    // row. Correct only a partially visible service selection, never a scrolled-away row.
+    @objc private func tableViewportChanged() {
+        guard let file = tab.serviceFile, tab.loaded, !rendering else { return }
+        let current = tab
+        DispatchQueue.main.async { [weak self, weak current] in
+            guard let self, self.tab === current, self.tab.serviceFile == file else { return }
+            let row = self.table.selectedRow
+            guard self.tab.items.indices.contains(row) else { return }
+            let rect = self.table.rect(ofRow: row)
+            let visible = self.table.visibleRect
+            if visible.intersects(rect) && (rect.maxY > visible.maxY || rect.minY < visible.minY) {
+                self.table.scrollRowToVisible(row)
+            }
+        }
+    }
+
     func revealServiceFile(_ file: URL) {
         tab.serviceFile = file
         tab.selected = [selectionKey(file)]
@@ -912,18 +933,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         clip.scroll(to: constrained.origin)
         tableScroll.reflectScrolledClipView(clip)
         if tab.loaded && tab.revealSelection {
-            if let row = indexes.first {
-                table.scrollRowToVisible(row)
-                // With a horizontal scroller, AppKit may expose only half the last row.
-                let rowRect = table.rect(ofRow: row)
-                let visible = table.visibleRect
-                if rowRect.maxY > visible.maxY || rowRect.minY < visible.minY {
-                    var target = clip.bounds
-                    target.origin.y += rowRect.midY - visible.midY
-                    clip.scroll(to: clip.constrainBoundsRect(target).origin)
-                    tableScroll.reflectScrolledClipView(clip)
-                }
-            }
+            if let row = indexes.first { table.scrollRowToVisible(row) }
             tab.revealSelection = false
         }
         rendering = false

@@ -130,6 +130,11 @@ extension Trial {
             let selected = view.selected.map(\.path)
             try require(offset.y > 0 && selected.count == 1, "source tab not positioned")
             let other = explorer.makeWindow(locations: [empty, b])
+            // Let AppKit finish ordering the new window before switching back.
+            NSApp.activate(ignoringOtherApps: true)
+            try waitFor("second test window did not finish opening") {
+                other.tab.loaded && other.window?.isVisible == true && explorer.front === other
+            }
             view.window?.makeKeyAndOrderFront(nil)
             try waitFor("first window did not become active") { explorer.front === view }
             try valid(show, file.absoluteString)
