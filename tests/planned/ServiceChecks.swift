@@ -52,7 +52,8 @@ extension Trial {
         func visible() -> Bool {
             let row = view.table.selectedRow
             return view.tab === original[1] && view.tab.loaded && exactSelection(view, file)
-                && row >= 0 && view.table.visibleRect.intersects(view.table.rect(ofRow: row))
+                && row >= 0 && view.table.visibleRect.minY <= view.table.rect(ofRow: row).minY
+                && view.table.visibleRect.maxY >= view.table.rect(ofRow: row).maxY
         }
         func valid(_ title: String, _ value: String, _ type: NSPasteboard.PasteboardType = .fileURL) throws {
             if let error = try request(title, value, type: type) { throw Expectation(error) }

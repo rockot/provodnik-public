@@ -912,7 +912,18 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         clip.scroll(to: constrained.origin)
         tableScroll.reflectScrolledClipView(clip)
         if tab.loaded && tab.revealSelection {
-            if let row = indexes.first { table.scrollRowToVisible(row) }
+            if let row = indexes.first {
+                table.scrollRowToVisible(row)
+                // With a horizontal scroller, AppKit may expose only half the last row.
+                let rowRect = table.rect(ofRow: row)
+                let visible = table.visibleRect
+                if rowRect.maxY > visible.maxY || rowRect.minY < visible.minY {
+                    var target = clip.bounds
+                    target.origin.y += rowRect.midY - visible.midY
+                    clip.scroll(to: clip.constrainBoundsRect(target).origin)
+                    tableScroll.reflectScrolledClipView(clip)
+                }
+            }
             tab.revealSelection = false
         }
         rendering = false
@@ -1609,8 +1620,11 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
 extension BrowserWindow {
     @objc func chooseAccess() { presentAccessPanel(startingAt: nil) }
 
-    private func presentAccessPanel(startingAt requested: URL?) {
-        guard let window, window.attachedSheet == nil else { return }
+    func chooseInitialAccess() -> NSOpenPanel? { presentAccessPanel(startingAt: nil) }
+
+    @discardableResult
+    private func presentAccessPanel(startingAt requested: URL?) -> NSOpenPanel? {
+        guard let window, window.attachedSheet == nil else { return nil }
         let panel = NSOpenPanel()
         panel.message = "Выберите папку или диск для работы в «Проводнике»."
         panel.prompt = "Открыть доступ"
@@ -1635,6 +1649,7 @@ extension BrowserWindow {
                 self.explorer.checkRecovery(in: self)
             } catch { self.showError(error) }
         }
+        return panel
     }
 
     func rebuildTree() {

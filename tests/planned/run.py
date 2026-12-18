@@ -57,7 +57,7 @@ def check(binary, name, info):
 def main():
     binary, group, info = sys.argv[1:]
     suites = {
-        "51": ["SVC-01", "SVC-03", "SVC-05", "SVC-06", "SVC-07"],
+        "51": [f"SVC-{i:02}" for i in range(1, 8)],
         "21": [f"VIEW-{i:02}" for i in range(1, 9)],
         "53.1": [f"TABMENU-{i:02}" for i in range(1, 10)],
         "53.2": ["TABMENU-12", "TABMENU-13", "TABMENU-15"],

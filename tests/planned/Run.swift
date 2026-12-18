@@ -71,6 +71,17 @@ struct Trial {
 
     func run() throws {
         try waitFor("window did not open") { explorer.windows.first?.window?.isVisible == true }
+        if id == "SVC-02" || id == "SVC-04" {
+            try ready(b)
+            try require(explorer.windows.count == 1 && view.tab.items.count == 77 &&
+                        view.tab.items.contains { $0.name == "Вложенная" }, "wrong cold-start folder or extra window")
+            if id == "SVC-02" {
+                let row = view.table.selectedRow
+                try require(view.selected.map(\.lastPathComponent) == ["Я архив.zip"] && row == 76 &&
+                            view.table.visibleRect.maxY >= view.table.rect(ofRow: row).maxY, "last ZIP row clipped")
+            }
+            return
+        }
         try ready(a)
         try require(view.tab.items.count == 76 && view.table.numberOfRows == 76, "fixture did not load")
         switch id {
@@ -105,7 +116,20 @@ struct PlannedChecks {
         let explorer = try ExplorerApplication(defaults: defaults,
             storage: root.deletingLastPathComponent().appendingPathComponent("Journal"), testRoot: root)
         let trial = Trial(explorer: explorer, root: root, id: args[3], phase: args[4], plist: args[5])
-        if trial.phase != "resume" {
+        if trial.id == "SVC-02" || trial.id == "SVC-04" {
+            // Deliver before didFinishLaunching, as on a Finder cold launch.
+            let board = NSPasteboard.withUniqueName()
+            defer { board.releaseGlobally() }
+            var error: NSString?
+            if trial.id == "SVC-02" {
+                board.setString(trial.b.appendingPathComponent("Я архив.zip").absoluteString, forType: .fileURL)
+                explorer.showFileInProvodnik(board, userData: nil, error: &error)
+            } else {
+                board.setString(trial.b.absoluteString, forType: .fileURL)
+                explorer.openFolderInProvodnik(board, userData: nil, error: &error)
+            }
+            try require(error == nil && explorer.windows.isEmpty, "window created before normal restoration")
+        } else if trial.phase != "resume" {
             defaults.set([trial.a.path, trial.b.path, trial.empty.path], forKey: "tabs")
             defaults.set(0, forKey: "activeTab")
         }

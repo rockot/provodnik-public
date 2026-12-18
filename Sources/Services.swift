@@ -5,7 +5,7 @@ private struct ServiceFailure: LocalizedError {
     init(_ reason: String) { errorDescription = reason }
 }
 
-private struct ServiceTarget {
+struct ServiceTarget {
     let url: URL
     let isFolder: Bool
     var directory: URL { isFolder ? url : url.deletingLastPathComponent() }
@@ -73,26 +73,35 @@ extension ExplorerApplication {
                                error result: AutoreleasingUnsafeMutablePointer<NSString?>) {
         do {
             let target = try ServiceTarget(board, folder: folder)
-            guard servicePanel == nil else { throw ServiceFailure("Сначала завершите выбор папки.") }
-            if permits(target.directory) {
-                try target.validate()
-                try presentServiceTarget(target)
-            } else {
-                guard testRoot == nil else { throw ServiceFailure("Папка находится за пределами доступа.") }
-                // Finder can grant access to the selected file alone. Checking the
-                // parent before the user picks it would prevent the access prompt.
-                if FileManager.default.fileExists(atPath: target.url.path) { try target.validate(checkDirectory: false) }
-                requestServiceAccess(target)
+            if !started {
+                guard startupService == nil else { throw ServiceFailure("Дождитесь открытия окна.") }
+                startupService = target
+                return
             }
+            try dispatchService(target)
         } catch {
             result.pointee = error.localizedDescription as NSString
             front?.notice.stringValue = error.localizedDescription
         }
     }
 
+    func dispatchService(_ target: ServiceTarget) throws {
+        guard servicePanel == nil else { throw ServiceFailure("Сначала завершите выбор папки.") }
+        if permits(target.directory) {
+            try target.validate()
+            try presentServiceTarget(target)
+            return
+        }
+        guard testRoot == nil else { throw ServiceFailure("Папка находится за пределами доступа.") }
+        // Finder can grant access to the selected file alone. Checking the
+        // parent before the user picks it would prevent the access prompt.
+        if FileManager.default.fileExists(atPath: target.url.path) { try target.validate(checkDirectory: false) }
+        welcomePanel?.cancel(nil)
+        welcomePanel = nil
+        requestServiceAccess(target)
+    }
+
     private func requestServiceAccess(_ target: ServiceTarget) {
-        pendingWelcome?.cancel()
-        pendingWelcome = nil
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false

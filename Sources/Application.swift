@@ -6,7 +6,9 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     let files: FileOperations
     let queue = DispatchQueue(label: "dev.rockot.provodnik.files", qos: .userInitiated)
     var windows: [BrowserWindow] = []
-    var pendingWelcome: DispatchWorkItem?
+    var started = false
+    var startupService: ServiceTarget?
+    weak var welcomePanel: NSOpenPanel?
     var servicePanel: NSOpenPanel?
     var cutURLs: [URL] = []
     var cutCount = -1
@@ -64,19 +66,19 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
         let primary = makeWindow(locations: restore, active: defaults.integer(forKey: "activeTab"))
         NSApp.activate(ignoringOtherApps: true)
-        if access.locations.isEmpty && testRoot == nil {
-            // A cold Services launch delivers the target just after app startup.
-            // Let its specific access panel take precedence over the generic one.
-            let welcome = DispatchWorkItem { [weak self, weak primary] in
-                guard let self, self.pendingWelcome != nil else { return }
-                self.pendingWelcome = nil
-                if self.access.locations.isEmpty { primary?.chooseAccess() }
-            }
-            pendingWelcome = welcome
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: welcome)
+        // AppKit may dispatch a Service before the restored window has finished loading.
+        started = true
+        let target = startupService
+        if let target {
+            startupService = nil
+            do { try dispatchService(target) }
+            catch { primary.showError(error) }
+        } else if access.locations.isEmpty && testRoot == nil {
+            welcomePanel = primary.chooseInitialAccess()
+            return
         }
-        else if files.hasExtractionRecovery { recover(in: primary, completeMove: false) }
-        else { checkRecovery(in: primary) }
+        if files.hasExtractionRecovery { recover(in: primary, completeMove: false) }
+        else if target == nil { checkRecovery(in: primary) }
     }
 
     @objc private func volumesChanged() {
@@ -100,7 +102,7 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows { makeWindow() }
+        if started && !hasVisibleWindows && windows.isEmpty { makeWindow() }
         return true
     }
 
