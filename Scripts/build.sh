@@ -36,6 +36,25 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleDevelopmentRegion</key><string>ru</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSAppleEventsUsageDescription</key><string>Проводник запрашивает у Finder список удалённых объектов, чтобы показать Корзину в текущей вкладке.</string>
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>Показать в Проводнике</string></dict>
+      <key>NSMessage</key><string>showFileInProvodnik</string>
+      <key>NSPortName</key><string>Проводник</string>
+      <key>NSSendFileTypes</key><array><string>public.data</string></array>
+      <key>NSSendTypes</key><array><string>public.plain-text</string></array>
+      <key>NSRequiredContext</key><dict/>
+    </dict>
+    <dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>Открыть в Проводнике</string></dict>
+      <key>NSMessage</key><string>openFolderInProvodnik</string>
+      <key>NSPortName</key><string>Проводник</string>
+      <key>NSSendFileTypes</key><array><string>public.folder</string></array>
+      <key>NSSendTypes</key><array><string>public.plain-text</string></array>
+      <key>NSRequiredContext</key><dict/>
+    </dict>
+  </array>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 </dict>

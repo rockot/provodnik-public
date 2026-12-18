@@ -12,7 +12,7 @@ extension Trial {
         }
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
-        func request(_ title: String, _ path: String, type: NSPasteboard.PasteboardType = .fileURL) throws -> String? {
+        func request(_ title: String, _ path: String, type: NSPasteboard.PasteboardType = .fileURL, multiple: Bool = false) throws -> String? {
             guard let entry = entries.first(where: { ($0["NSMenuItem"] as? [String: String])?["default"] == title }),
                   let message = entry["NSMessage"] as? String, !message.isEmpty,
                   let port = entry["NSPortName"] as? String, !port.isEmpty,
@@ -27,7 +27,11 @@ extension Trial {
                 throw Expectation("missing service handler for " + title)
             }
             board.clearContents()
-            try require(board.setString(path, forType: type), "test pasteboard write")
+            if multiple {
+                try require(board.writeObjects([a as NSURL, b as NSURL]), "multi-URL pasteboard write")
+            } else {
+                try require(board.setString(path, forType: type), "test pasteboard write")
+            }
             typealias Handler = @convention(c) (AnyObject, Selector, NSPasteboard, NSString?,
                 AutoreleasingUnsafeMutablePointer<NSString?>) -> Void
             let handler = unsafeBitCast(method_getImplementation(method), to: Handler.self)
@@ -37,9 +41,17 @@ extension Trial {
         }
         let file = b.appendingPathComponent("Я архив.zip")
         let original = view.tabs
+        // Foundation can report the same temporary directory as /tmp or /private/tmp.
+        // Compare physical parents and the full leaf, preserving the identity of symlinks.
+        func exactSelection(_ window: BrowserWindow, _ expected: URL) -> Bool {
+            guard window.selected.count == 1, let actual = window.selected.first else { return false }
+            return actual.lastPathComponent == expected.lastPathComponent &&
+                actual.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path ==
+                expected.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path
+        }
         func visible() -> Bool {
             let row = view.table.selectedRow
-            return view.tab === original[1] && view.tab.loaded && view.selected.map(\.path) == [file.path]
+            return view.tab === original[1] && view.tab.loaded && exactSelection(view, file)
                 && row >= 0 && view.table.visibleRect.intersects(view.table.rect(ofRow: row))
         }
         func valid(_ title: String, _ value: String, _ type: NSPasteboard.PasteboardType = .fileURL) throws {
@@ -47,6 +59,13 @@ extension Trial {
         }
         switch id {
         case "SVC-01":
+            try require(entries.count == 2, "expected two services")
+            for (name, uti) in [(show, "public.data"), (open, "public.folder")] {
+                let svc = entries.first { ($0["NSMenuItem"] as? [String: String])?["default"] == name }
+                try require((svc?["NSSendFileTypes"] as? [String]) == [uti] &&
+                            (svc?["NSSendTypes"] as? [String])?.contains("public.plain-text") == true,
+                            "wrong file or text type for " + name)
+            }
             try valid(show, file.absoluteString)
             try valid(open, b.absoluteString)
         case "SVC-03":
@@ -66,6 +85,9 @@ extension Trial {
             try valid(open, newFolder.absoluteString)
             try ready(newFolder)
             try require(view.tabs.count == 4 && view.tab === opened, "duplicate tab created")
+            try valid(open, b.absoluteString)
+            try ready(b)
+            try require(view.tab === original[1] && view.tab.items.count == 77, "nonempty folder not reused")
         case "SVC-06":
             for value in [file.path, file.absoluteString] {
                 try activate(0, a)
@@ -79,7 +101,11 @@ extension Trial {
                 try require(view.tab === original[2] && view.table.numberOfRows == 0, "empty tab not reused")
             }
         case "SVC-07":
+            let reason = try request(open, "", multiple: true)
+            try require(reason?.isEmpty == false && view.tab === original[0], "multiple files accepted")
             for (action, path) in [(show, "https://example.invalid/x.zip"), (open, file.path),
+                                   (show, "file://example.invalid/x.zip"), (show, "Я архив.zip"),
+                                   (show, file.path + "\n" + a.path), (show, "file:///tmp/x%00suffix"),
                                    (show, b.path), (show, a.appendingPathComponent("missing").path)] {
                 view.notice.stringValue = ""
                 let reason = try request(action, path, type: .string)
@@ -87,6 +113,45 @@ extension Trial {
                 try require(view.tab === original[0] && view.tab.location.path == a.path, "unexpected navigation")
             }
         default: throw Expectation("unknown SVC case")
+        }
+        if id == "SVC-03" {
+            try activate(0, a)
+            try visit(a.deletingLastPathComponent())
+            try visit(a)
+            let history = view.tab.history
+            view.table.selectRowIndexes(IndexSet(integer: 58), byExtendingSelection: false)
+            view.table.scrollRowToVisible(58)
+            let offset = view.table.visibleRect.origin
+            let selected = view.selected.map(\.path)
+            try require(offset.y > 0 && selected.count == 1, "source tab not positioned")
+            let other = explorer.makeWindow(locations: [empty, b])
+            view.window?.makeKeyAndOrderFront(nil)
+            try waitFor("first window did not become active") { explorer.front === view }
+            try valid(show, file.absoluteString)
+            try waitFor("same-window match lost priority") { visible() && explorer.front === view }
+            try activate(0, a)
+            try require(view.tab.history == history && view.selected.map(\.path) == selected &&
+                        abs(view.table.visibleRect.minY - offset.y) < 1, "source history, selection or scroll changed")
+            try activate(1, b)
+            view.tab.query = "архив"
+            try activate(0, a)
+            try valid(show, file.absoluteString)
+            try waitFor("existing tab in another window not revealed") {
+                explorer.front === other && other.active == 1 && exactSelection(other, file)
+            }
+            try require(view.tabs[1].query == "архив" && other.tabs.count == 2, "search replaced or tab duplicated")
+            try valid(show, a.appendingPathComponent("Я архив.zip").absoluteString)
+            try waitFor("source window not reactivated") {
+                explorer.front === view && exactSelection(view, self.a.appendingPathComponent("Я архив.zip"))
+            }
+            other.window?.performClose(nil)
+            try waitFor("second test window did not close") { explorer.windows.count == 1 }
+            try valid(show, file.absoluteString)
+            try waitFor("missing new ordinary tab alongside search") {
+                view.tabs.count == 4 && view.active == 3 && exactSelection(view, file)
+            }
+            try require(view.tabs[1].query == "архив", "search replaced")
+            view.perform(.close)
         }
         try require(explorer.windows.count == 1 && view.tabs.count == (id == "SVC-05" ? 4 : 3),
                     "window or tab count changed")

@@ -6,6 +6,8 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     let files: FileOperations
     let queue = DispatchQueue(label: "dev.rockot.provodnik.files", qos: .userInitiated)
     var windows: [BrowserWindow] = []
+    var pendingWelcome: DispatchWorkItem?
+    var servicePanel: NSOpenPanel?
     var cutURLs: [URL] = []
     var cutCount = -1
     var token: StopToken?
@@ -41,6 +43,10 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
         super.init()
     }
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSApp.servicesProvider = self
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let center = NSWorkspace.shared.notificationCenter
         for change in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
@@ -58,7 +64,17 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
         let primary = makeWindow(locations: restore, active: defaults.integer(forKey: "activeTab"))
         NSApp.activate(ignoringOtherApps: true)
-        if access.locations.isEmpty && testRoot == nil { primary.chooseAccess() }
+        if access.locations.isEmpty && testRoot == nil {
+            // A cold Services launch delivers the target just after app startup.
+            // Let its specific access panel take precedence over the generic one.
+            let welcome = DispatchWorkItem { [weak self, weak primary] in
+                guard let self, self.pendingWelcome != nil else { return }
+                self.pendingWelcome = nil
+                if self.access.locations.isEmpty { primary?.chooseAccess() }
+            }
+            pendingWelcome = welcome
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: welcome)
+        }
         else if files.hasExtractionRecovery { recover(in: primary, completeMove: false) }
         else { checkRecovery(in: primary) }
     }

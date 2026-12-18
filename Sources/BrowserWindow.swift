@@ -864,6 +864,12 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         }
     }
 
+    func revealServiceFile(_ file: URL) {
+        tab.selected = [selectionKey(file)]
+        tab.revealSelection = true
+        read(tab)
+    }
+
     private func selectionKey(_ item: URL) -> String {
         if FinderTrash.contains(item) { return item.absoluteString }
         let parent = item.deletingLastPathComponent().resolvingSymlinksInPath()
