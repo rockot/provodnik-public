@@ -8,7 +8,7 @@ The 0.2.9 candidate includes two macOS Services. Copy the app to Applications an
 
 1. In Finder, select a single file. Choose **Services → Показать в Проводнике** to bring its parent folder forward and scroll to the selected file. Choosing a ZIP leaves it intact.
 2. Select a single folder and choose **Services → Открыть в Проводнике** to see its contents. Both commands look for a matching folder tab, starting in the active window. If necessary, they add a tab. Search results and Trash stay open.
-3. For an app with its own link menu, copy the local path into TextEdit. Select the full absolute path or a local `file://` URL and choose the matching command from TextEdit → Services. Web addresses, relative paths and multiple selections are unsupported.
+3. If the link menu offers **Show in Finder**, select it. With that file still selected, choose **Finder → Services → Показать в Проводнике**. If the app offers **Copy Path** instead, paste the path into TextEdit. Select the full absolute path or a local `file://` URL and choose the matching command from TextEdit → Services. Web addresses, relative paths and multiple selections are unsupported.
 4. If asked, select the indicated folder in the access panel. For a file, choose the containing folder. Cancel keeps the current tab and selection.
 
 ## Browse folders
