@@ -11,6 +11,8 @@ The 0.2.9 candidate includes two macOS Services. Copy the app to Applications an
 3. If the link menu offers **Show in Finder**, select it. With that file still selected, choose **Finder → Services → Показать в Проводнике**. If the app offers **Copy Path** instead, paste the path into TextEdit. Select the full absolute path or a local `file://` URL and choose the matching command from TextEdit → Services. Web addresses, relative paths and multiple selections are unsupported.
 4. If asked, select the indicated folder in the access panel. For a file, choose the containing folder. Cancel keeps the current tab and selection.
 
+In the tested Codex chat, the macOS menu bar identified the app as ChatGPT. Its Services menu reported no services for the ZIP link. The link menu offered both **Show in Finder** and **Copy Path**. Use either route in step 3. **Open With** lists apps for opening the ZIP itself. The 0.2.9 candidate registers Services for revealing files and browsing folders.
+
 ## Browse folders
 
 Choose the folders or volumes to grant access when you first open the app. You can add more through **Файл → Выбрать доступную папку…** (*File → Choose a folder to grant access*) or the `⋯` menu. Grant access again when setting up the app on another Mac.
