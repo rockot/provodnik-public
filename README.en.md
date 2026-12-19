@@ -8,7 +8,7 @@ Provodnik is a native file manager for Apple silicon Macs running macOS 13 Ventu
 
 ## How to open folders and reveal files from other apps in the 0.2.9 candidate
 
-The app built from this branch includes two macOS Services. The published 0.2.8 ZIP predates them. Move the candidate to Applications and open it once. In Finder, select one file and choose **Services → Показать в Проводнике** to reveal it without opening it. For one folder, choose **Services → Открыть в Проводнике** to browse its contents. Provodnik reuses a matching tab or adds one. If the link menu only offers Show in Finder, use it, keep the file selected, then choose Finder → Services → Показать в Проводнике. [Text paths and access prompts](docs/USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app) · [Acceptance log](docs/iterations/0.2-11-results.md)
+The app built from this branch includes two macOS Services. The published 0.2.8 ZIP predates them. Move the candidate to Applications and open it once. In Finder, right-click one file and choose **Показать в Проводнике** to reveal it without opening it. If the command is missing, keep the file selected and choose **Finder → Services → Показать в Проводнике**. For one folder, choose **Services → Открыть в Проводнике** to browse its contents. Provodnik reuses a matching tab or adds one. If the link menu only offers Show in Finder, use it, keep the file selected, then choose Finder → Services → Показать в Проводнике. [Text paths and access prompts](docs/USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app) · [Acceptance log](docs/iterations/0.2-11-results.md)
 
 ## What changed in Provodnik 0.2.8
 
