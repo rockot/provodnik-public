@@ -10,17 +10,20 @@
 
 On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 acceptance scenarios for items 2, 6, 9, 28 and 50, all three regression suites and the ZIP smoke test. The user verified two Option press-and-release cycles in the open menus for a pair of files and a sidebar folder. [Acceptance results](iterations/0.2-09-results.md)
 
-## Which features are approved for the next three iterations?
+## In what order will the next four features be developed?
 
-On December 18, 2026, the agreed order was **51 → 21 → 53**. Versions below are targets. Part 51.1 (two Services) is implemented in the signed 0.2.9 candidate (`9c060b5`), with 10 of 12 scenarios confirmed. Three regression suites, the advanced menu check and both Finder calls from the unpacked ZIP passed. Finder shows the file command in both its context menu and its Services menu on the test Mac. On December 19 the Codex chat in ChatGPT offered no direct Service for the ZIP link. The path supplied in the chat worked in TextEdit. SVC-09 still needs confirmation of the Copy Path step. Installation of the same ZIP on another Mac (SVC-12) is deferred to a separate session. Items 21 and 53 await separate approval to start. The isolated [AppKit suite](../tests/planned/README.md) passed its control on 0.2.8. Its 25 feature checks exposed the missing behavior. The [three development commands](../GOAL.md) are ready for separate runs.
+**December 23, 2026 · The agreed order is 51 → 54 → 21 → 53.** Item 54 adds inline renaming in the file table and folder tree. The [acceptance plan](iterations/0.2-11a.md), [baseline report](iterations/0.2-11a-results.md) and [four development commands](../GOAL.md) are ready. Development of item 54 awaits a separate start after item 51. The target versions of items 21 and 53 have moved forward by one patch release.
+
+Versions below are targets. Part 51.1 (two Services) is implemented in the signed 0.2.9 candidate (`9c060b5`), with 10 of 12 scenarios confirmed. Three regression suites, the advanced menu check and both Finder calls from the unpacked ZIP passed. Finder shows the file command in both its context menu and its Services menu on the test Mac. On December 19 the Codex chat in ChatGPT offered no direct Service for the ZIP link. The path supplied in the chat worked in TextEdit. SVC-09 still needs confirmation of the Copy Path step. Installation of the same ZIP on another Mac (SVC-12) is deferred to a separate session. Items 21 and 53 await separate approval to start. The isolated [AppKit suite](../tests/planned/README.md) passed its control on 0.2.8. Its original 25 feature checks exposed the missing behavior.
 
 **December 20, 2026 · Item 51.2 is planned.** A user should be able to right-click a local file link in ChatGPT for Mac, choose Open With → Проводник and see the file selected in its parent folder. A ZIP must stay intact. Existing default applications must remain unchanged. The [ten additional checks](iterations/0.2-11.md#как-проверить-команду-открыть-с-помощью-в-chatgpt-и-finder) include a direct call from the actual ChatGPT menu, independently of Finder. If ChatGPT omits the app, that check fails. Implementation awaits a separate start.
 
 | Priority and target version | What users will be able to do | Acceptance plan and baseline |
 |---|---|---|
 | 1. Item 51 · 0.2.9 | Reveal a file or open a folder through Services. Add Open With → Проводник for files in ChatGPT and Finder. | [22 cases](iterations/0.2-11.md) · [Results and planned checks](iterations/0.2-11-results.md) |
-| 2. Item 21 · 0.2.10 | Save per-folder column layouts and sorting, fit widths, set defaults, apply to descendants and reset. | [14 cases](iterations/0.2-12.md) · [Results](iterations/0.2-12-results.md) |
-| 3. Item 53 · 0.2.11 | Manage tabs from their context menus, restore the last 20 closed tabs and customize each tab. | [18 cases](iterations/0.2-13.md) · [Results](iterations/0.2-13-results.md) |
+| 2. Item 54 · 0.2.10 | Click the selected name again after a pause to rename a file or folder in place. | [18 cases](iterations/0.2-11a.md) · [Baseline](iterations/0.2-11a-results.md) |
+| 3. Item 21 · 0.2.11 | Save per-folder column layouts and sorting, fit widths, set defaults, apply to descendants and reset. | [14 cases](iterations/0.2-12.md) · [Results](iterations/0.2-12-results.md) |
+| 4. Item 53 · 0.2.12 | Manage tabs from their context menus, restore the last 20 closed tabs and customize each tab. | [18 cases](iterations/0.2-13.md) · [Results](iterations/0.2-13-results.md) |
 
 ## Next work and acceptance
 
@@ -112,5 +115,9 @@ Item 49 passed all 12 cases, its independent control, three regression suites an
 
 ## Distribution and tab management
 
-52. Reserved for a proposed DMG installer, outside the three approved iterations.
+52. Reserved for a proposed DMG installer, outside the four approved iterations.
 53. **Tab context menu.** Stage 53.1 covers actions on the clicked tab, including opening, duplicating, moving, refreshing, copying its path, Quick Access, Finder, Terminal and restoring up to 20 closed tabs. The only group close commands are Close Other Tabs and Close All Tabs. Stage 53.2 adds pinning, independent navigation locks, custom labels and colors. Mass closing preserves pinned tabs. Verify persistence after restart.
+
+## How will users rename files and folders with the mouse?
+
+54. **Rename in place.** Click the selected name again after a pause in the table or folder tree. Select the file name without its extension or the entire folder name. Return or a click outside saves the edit. Escape cancels it. Undo restores the previous name. Keep double-clicks, dragging and multiple selection working as before.

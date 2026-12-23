@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 group=${1:-all}
 case "$group" in
-    51|21|53|53.1|53.2|control|all) ;;
-    *) echo "Usage: bash tests/planned/run.sh [51|21|53|53.1|53.2|control|all] [path/to/Проводник.app]" >&2; exit 2 ;;
+    51|54|21|53|53.1|53.2|control|all) ;;
+    *) echo "Usage: bash tests/planned/run.sh [51|54|21|53|53.1|53.2|control|all] [path/to/Проводник.app]" >&2; exit 2 ;;
 esac
 app=${2:-build/release-$(cat VERSION)/Проводник.app}
 info="$app/Contents/Info.plist"

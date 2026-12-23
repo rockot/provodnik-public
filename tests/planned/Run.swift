@@ -1,5 +1,9 @@
 import AppKit
 
+struct InitialFocusFailure: Error {
+    let reason: String
+}
+
 struct Expectation: Error, CustomStringConvertible {
     let description: String
     init(_ text: String) { description = text }
@@ -97,6 +101,7 @@ struct Trial {
             try require(view.table.tableColumns.count == 4 && view.tabBar.arrangedSubviews.count == 3,
                         "missing header columns or tab controls")
         case _ where id.hasPrefix("SVC-"): try services()
+        case _ where id.hasPrefix("CLICK-"): try clickRename()
         case _ where id.hasPrefix("VIEW-"): try folderViews()
         case _ where id.hasPrefix("TABMENU-"): try tabMenu()
         default: throw Expectation("unknown scenario")
@@ -144,6 +149,9 @@ struct PlannedChecks {
                     _ = explorer.applicationShouldTerminate(app)
                     explorer.applicationWillTerminate(Notification(name: NSApplication.willTerminateNotification))
                 }
+            } catch let failure as InitialFocusFailure {
+                fputs("SETUP \(trial.id) \(failure.reason)\n", stderr)
+                status = 75 // EX_TEMPFAIL: no test events have been sent yet
             } catch {
                 fputs("FAIL \(trial.id) \(error)\n", stderr)
                 status = 1

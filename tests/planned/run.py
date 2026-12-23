@@ -1,8 +1,10 @@
 """One temporary folder and one preferences suite per scenario, shared only for a restart."""
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 import zipfile
 
@@ -28,11 +30,20 @@ def snapshot(root):
             for p in root.rglob("*")}
 
 
-def check(binary, name, info):
+def check(binary, name, info, *, retry_focus=True):
+    if name.startswith("CLICK-"):
+        # Allow WindowServer to finish deactivating the previous test process.
+        time.sleep(0.5)
     with tempfile.TemporaryDirectory(dir=binary.parent) as tmp:
         base = Path(tmp)
         root = base / "Данные"
         fixture(root)
+        if name == "CLICK-12":
+            samples = root / "Примеры"
+            samples.mkdir()
+            for sample in ["Итог 📄.tar.gz", "Без расширения"]:
+                (samples / sample).write_bytes(b"sample")
+            (samples / "Глава 1.2").mkdir()
         before = snapshot(root)
         domain = "dev.rockot.provodnik.planned." + uuid.uuid4().hex
         phases = ["save", "resume"] if name == "VIEW-05" else ["single"]
@@ -45,6 +56,9 @@ def check(binary, name, info):
             if before != snapshot(root):
                 print(f"FAIL {name} fixture contents changed during {phase}", flush=True)
                 return 1
+            if name.startswith("CLICK-") and result.returncode == os.EX_TEMPFAIL and retry_focus:
+                print(f"RETRY {name} initial focus only, using fresh window and data", flush=True)
+                return check(binary, name, info, retry_focus=False)
             if result.returncode:
                 if result.returncode != 1:
                     print(f"ERROR {name} process exit {result.returncode}", flush=True)
@@ -58,12 +72,13 @@ def main():
     binary, group, info = sys.argv[1:]
     suites = {
         "51": [f"SVC-{i:02}" for i in range(1, 8)],
+        "54": [f"CLICK-{i:02}" for i in range(1, 13)],
         "21": [f"VIEW-{i:02}" for i in range(1, 9)],
         "53.1": [f"TABMENU-{i:02}" for i in range(1, 10)],
         "53.2": ["TABMENU-12", "TABMENU-13", "TABMENU-15"],
     }
     suites["53"] = suites["53.1"] + suites["53.2"]
-    suites["all"] = suites["51"] + suites["21"] + suites["53"]
+    suites["all"] = suites["51"] + suites["54"] + suites["21"] + suites["53"]
     suites["control"] = []
     binary = Path(binary).resolve()
     if check(binary, "CONTROL", info):
