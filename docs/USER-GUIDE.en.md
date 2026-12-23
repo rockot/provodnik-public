@@ -13,6 +13,10 @@ The 0.2.9 candidate includes two macOS Services. Copy the app to Applications an
 
 In the tested Codex chat, the macOS menu bar identified the app as ChatGPT. Its Services menu reported no services for the ZIP link. The link menu offered both **Show in Finder** and **Copy Path**. Use either route in step 3. **Open With** lists apps for opening the ZIP itself. The 0.2.9 candidate registers Services for revealing files and browsing folders.
 
+### What if macOS stops the first launch of the 0.2.9 candidate?
+
+Before testing Services, verify that the archive came from a trusted source. With the candidate ZIP and its matching `SHA256SUMS` in the same folder, run `shasum -a 256 -c SHA256SUMS` there. Compare the digest with the [record for the same build](iterations/0.2-11-results.md). If the checksum differs or the source is uncertain, stop. For a first-launch warning, follow [Apple’s guidance](https://support.apple.com/en-us/102445). Once the app opens from Applications, test both Finder commands above.
+
 ## Browse folders
 
 Choose the folders or volumes to grant access when you first open the app. You can add more through **Файл → Выбрать доступную папку…** (*File → Choose a folder to grant access*) or the `⋯` menu. Grant access again when setting up the app on another Mac.

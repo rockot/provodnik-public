@@ -10,6 +10,8 @@ Provodnik is a native file manager for Apple silicon Macs running macOS 13 Ventu
 
 The app built from this branch includes two macOS Services. The published 0.2.8 ZIP predates them. Move the candidate to Applications and open it once. In Finder, right-click one file and choose **Показать в Проводнике** to reveal it without opening it. If the command is missing, keep the file selected and choose **Finder → Services → Показать в Проводнике**. For one folder, choose **Services → Открыть в Проводнике** to browse its contents. Provodnik reuses a matching tab or adds one. In the tested ChatGPT for Mac conversation, the ZIP link offered Show in Finder and Copy Path. To use Finder, choose Show in Finder, keep the file selected, then choose Finder → Services → Показать в Проводнике. [Text paths and access prompts](docs/USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app) · [Acceptance log](docs/iterations/0.2-11-results.md)
 
+Candidate `9c060b5` is Developer ID–signed and has not been notarized. macOS blocked the first launch on the second test Mac. Check the [candidate ZIP checksum](docs/iterations/0.2-11-results.md) before installation. The published checksum for 0.2.8 applies only to that release. [Apple’s guidance for opening apps safely](https://support.apple.com/en-us/102445)
+
 ## What changed in Provodnik 0.2.8
 
 The Rename by Pattern dialog keeps the pattern field and both filename columns visible as you type. If the pattern is invalid, you can still see the original names. Correct it to see the new names and enable **Применить** (Apply).

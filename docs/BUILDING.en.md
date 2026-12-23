@@ -10,6 +10,8 @@ Use an Apple silicon Mac, Xcode Command Line Tools with Swift 5.9 or later, and 
 
 After building, run `bash tests/planned/run.sh 51 "build/release-0.2.9/Проводник.app"`. This checks the bundled declarations and exercises handlers in an isolated AppKit process. Verify actual Finder and TextEdit delivery in the unpacked signed app separately. Record the running binary path and revision to distinguish copies, then repeat both Finder calls on another Apple silicon Mac with the same ZIP. [Acceptance procedure](iterations/0.2-11.md)
 
+If macOS blocks launch on the second Mac, record the exact stage and keep SVC-12 open. Report the OS version, chip, checksum result and installed revision when available. Run both Finder commands after verifying the installed copy. A successful smoke test on the build Mac covers only that Mac.
+
 ## Commands
 
 Run these from the repository root.
