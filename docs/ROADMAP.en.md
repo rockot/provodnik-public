@@ -98,7 +98,7 @@ Item 49 passed all 12 cases, its independent control, three regression suites an
 44. User-defined scripts.
 45. A command-line interface.
 46. Access to an iPhone.
-47. **Developer ID signing** was verified on the 0.2.5 candidate. Notarization is deferred. [Signing and ZIP checks](iterations/0.2-08-results.md)
+47. **Developer ID signing** was verified on the 0.2.5 candidate. On December 24, 2026, the signed 0.2.9 candidate passed the [preparation checks for notarization](iterations/0.2-11-results.md#что-нужно-для-нотарификации-кандидата-029-перед-повтором-svc-12). Submission awaits authentication with Apple. [Signing and ZIP checks](iterations/0.2-08-results.md)
 
 ## Dragging and sidebar locations
 
