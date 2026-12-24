@@ -14,7 +14,7 @@ If macOS blocks launch on the second Mac, record the exact stage and keep SVC-12
 
 To diagnose a launch warning, run `codesign --verify --strict "$app"`, `syspolicy_check distribution "$app"` (where available) and `spctl --assess --type execute --verbose=4 "$app"` against a fresh extraction. Record signature and distribution results separately. The [checks before notarization of 9c060b5](iterations/0.2-11-results.md#почему-gatekeeper-отклонил-кандидата-9c060b5-при-локальной-проверке) illustrate why signature verification alone cannot establish that the transferred app will open.
 
-For the [notarized 0.2.9 candidate](iterations/0.2-11-results.md#какой-zip-передать-на-второй-mac-для-проверки-служб), run `xcrun stapler validate "$app"` on the extracted app as well. Gatekeeper accepted the new copy as `Notarized Developer ID` on the build Mac. The two archives share a filename and revision, so verify the ZIP checksum before testing on another Mac.
+For the [notarized 0.2.9 candidate](iterations/0.2-11-results.md#какой-zip-передать-на-второй-mac-для-проверки-служб), run `xcrun stapler validate "$app"` on the extracted app as well. Gatekeeper accepted the new copy as `Notarized Developer ID` on the build Mac. All three packages share a filename and revision. For SVC-12 use the [public RC 1 ZIP](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.1/Provodnik-0.2.9-macOS-arm64.zip) and its [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.1/SHA256SUMS). Run `shasum -a 256 -c SHA256SUMS` in the download folder before extracting the app. The public ZIP omits macOS metadata. All six files inside the app match the local copy with the Apple ticket byte for byte.
 
 ## Commands
 

@@ -4,7 +4,7 @@
 
 ## How to send a path to Provodnik from another app
 
-The 0.2.9 candidate includes two macOS Services. Copy the app to Applications and launch it once. If a command is disabled, open System Settings → Keyboard → Keyboard Shortcuts → Services → Files and Folders. Enable the command and click Done. In TextEdit, use TextEdit → Services → Services Settings to reach the same list. Each host app controls its own context menu.
+The [0.2.9 RC 1 prerelease](https://github.com/rockot/provodnik-public/releases/tag/v0.2.9-rc.1) includes two macOS Services. Copy the app to Applications and launch it once. If a command is disabled, open System Settings → Keyboard → Keyboard Shortcuts → Services → Files and Folders. Enable the command and click Done. In TextEdit, use TextEdit → Services → Services Settings to reach the same list. Each host app controls its own context menu.
 
 1. In Finder, right-click one file and choose **Показать в Проводнике**. You can also select the file and choose **Finder → Services → Показать в Проводнике** in the menu bar. Provodnik opens the parent folder and scrolls to the selected file. Choosing a ZIP leaves it intact.
 2. Select a single folder and choose **Services → Открыть в Проводнике** to see its contents. Both commands look for a matching folder tab, starting in the active window. If necessary, they add a tab. Search results and Trash stay open.
@@ -15,7 +15,7 @@ In the tested Codex chat, the macOS menu bar identified the app as ChatGPT. Its 
 
 ### What if macOS stops the first launch of the 0.2.9 candidate?
 
-For 0.2.9 (`9c060b5`), use the archive containing the app with its Apple notarization ticket attached. The earlier archive has the same filename. Verify that the archive came from a trusted source. With the candidate ZIP and its matching `SHA256SUMS` in the same folder, run `shasum -a 256 -c SHA256SUMS` there. Run `shasum -a 256 Provodnik-0.2.9-macOS-arm64.zip` and compare the result with the [new archive’s checksum](iterations/0.2-11-results.md#какой-zip-передать-на-второй-mac-для-проверки-служб). If the checksum differs or the source is uncertain, stop. For a first-launch warning, follow [Apple’s guidance](https://support.apple.com/en-us/102445). Once the app opens from Applications, test both Finder commands above.
+For 0.2.9 (`9c060b5`), download the [ZIP with the Apple ticket attached to the app](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.1/Provodnik-0.2.9-macOS-arm64.zip) and [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.1/SHA256SUMS) into an empty folder. Earlier archives have the same filename. Verify that the archive came from a trusted source. With the candidate ZIP and its matching `SHA256SUMS` in the same folder, run `shasum -a 256 -c SHA256SUMS` there. Run `shasum -a 256 Provodnik-0.2.9-macOS-arm64.zip` and compare the result with the [new archive’s checksum](iterations/0.2-11-results.md#какой-zip-передать-на-второй-mac-для-проверки-служб). If the checksum differs or the source is uncertain, stop. For a first-launch warning, follow [Apple’s guidance](https://support.apple.com/en-us/102445). Once the app opens from Applications, test both Finder commands above.
 
 ## Browse folders
 

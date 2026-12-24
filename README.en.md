@@ -1,6 +1,6 @@
 # Provodnik for macOS
 
-**[Download for macOS · ZIP 0.2.8](https://github.com/rockot/provodnik-public/releases/download/v0.2.8/Provodnik-0.2.8-macOS-arm64.zip)** · [Latest release](https://github.com/rockot/provodnik-public/releases/latest)
+**[Download stable 0.2.8 for macOS](https://github.com/rockot/provodnik-public/releases/download/v0.2.8/Provodnik-0.2.8-macOS-arm64.zip)** · [Latest stable release](https://github.com/rockot/provodnik-public/releases/latest)
 
 [Русский README](README.md) · [User guide](docs/USER-GUIDE.en.md) · [Build and test](docs/BUILDING.en.md)
 
@@ -8,9 +8,9 @@ Provodnik is a native file manager for Apple silicon Macs running macOS 13 Ventu
 
 ## How to open folders and reveal files from other apps in the 0.2.9 candidate
 
-The app built from this branch includes two macOS Services. The published 0.2.8 ZIP predates them. Move the candidate to Applications and open it once. In Finder, right-click one file and choose **Показать в Проводнике** to reveal it without opening it. If the command is missing, keep the file selected and choose **Finder → Services → Показать в Проводнике**. For one folder, choose **Services → Открыть в Проводнике** to browse its contents. Provodnik reuses a matching tab or adds one. In the tested ChatGPT for Mac conversation, the ZIP link offered Show in Finder and Copy Path. To use Finder, choose Show in Finder, keep the file selected, then choose Finder → Services → Показать в Проводнике. [Text paths and access prompts](docs/USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app) · [Acceptance log](docs/iterations/0.2-11-results.md)
+**To test on another Mac**, download the [notarized 0.2.9 RC 1 ZIP](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.1/Provodnik-0.2.9-macOS-arm64.zip) and [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.1/SHA256SUMS) to an empty folder. Run `shasum -a 256 -c SHA256SUMS` there. If the result is `OK`, quit other copies, extract the app, drag it to Applications and open it there. This [prerelease](https://github.com/rockot/provodnik-public/releases/tag/v0.2.9-rc.1) uses revision `9c060b5`. [Identify the public ZIP by its SHA-256](docs/iterations/0.2-11-results.md#какой-zip-передать-на-второй-mac-для-проверки-служб).
 
-Apple accepted candidate 0.2.9 (`9c060b5`) for notarization. For testing on another Mac, use the ZIP with the ticket stapled to the app and its matching `SHA256SUMS`. Both archives have the same filename. [Check the new ZIP’s SHA-256](docs/iterations/0.2-11-results.md#какой-zip-передать-на-второй-mac-для-проверки-служб) before installation. This candidate has not been published as a release.
+The 0.2.9 prerelease includes two macOS Services. Stable 0.2.8 predates them. In Finder, right-click one file and choose **Показать в Проводнике** to reveal it without opening it. If the command is missing, keep the file selected and choose **Finder → Services → Показать в Проводнике**. For one folder, choose **Services → Открыть в Проводнике** to browse its contents. Provodnik reuses a matching tab or adds one. In the tested ChatGPT for Mac conversation, the ZIP link offered Show in Finder and Copy Path. To use Finder, choose Show in Finder, keep the file selected, then choose Finder → Services → Показать в Проводнике. [Text paths and access prompts](docs/USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app) · [Acceptance log](docs/iterations/0.2-11-results.md)
 
 ## What changed in Provodnik 0.2.8
 
@@ -46,7 +46,7 @@ These screenshots show 0.2.7. The demo set the preview width for the batch renam
 
 ## Install
 
-1. Download the app ZIP using the link at the top. To verify it, place the ZIP and the checksum file in the same folder and run `shasum -a 256 -c SHA256SUMS`. [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.8/SHA256SUMS)
+1. For the stable version, download the 0.2.8 ZIP at the top. To verify it, place the ZIP and the checksum file in the same folder and run `shasum -a 256 -c SHA256SUMS`. [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.8/SHA256SUMS)
 2. Unzip the app and drag `Проводник.app` into **Applications**. The published 0.2.8 release is signed with Developer ID Application. It has not been notarized by Apple. Follow Apple's instructions if macOS asks you to approve the first launch. [Apple's instructions](https://support.apple.com/en-us/102445)
 3. Choose the folders or volumes the app can access. To grant access later, choose **Файл → Выбрать доступную папку…** (*File → Choose a folder to grant access*) or use the `⋯` menu.
 
