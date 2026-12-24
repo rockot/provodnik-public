@@ -12,7 +12,9 @@ After building, run `bash tests/planned/run.sh 51 "build/release-0.2.9/Пров�
 
 If macOS blocks launch on the second Mac, record the exact stage and keep SVC-12 open. Report the OS version, chip, checksum result and installed revision when available. Run both Finder commands after verifying the installed copy. A successful smoke test on the build Mac covers only that Mac.
 
-To diagnose a launch warning, run `codesign --verify --strict "$app"`, `syspolicy_check distribution "$app"` (where available) and `spctl --assess --type execute --verbose=4 "$app"` against a fresh extraction. Record signature and distribution results separately. The [checks for 9c060b5](iterations/0.2-11-results.md#почему-gatekeeper-отклонил-кандидата-9c060b5-при-локальной-проверке) illustrate why signature verification alone cannot establish that the transferred app will open.
+To diagnose a launch warning, run `codesign --verify --strict "$app"`, `syspolicy_check distribution "$app"` (where available) and `spctl --assess --type execute --verbose=4 "$app"` against a fresh extraction. Record signature and distribution results separately. The [checks before notarization of 9c060b5](iterations/0.2-11-results.md#почему-gatekeeper-отклонил-кандидата-9c060b5-при-локальной-проверке) illustrate why signature verification alone cannot establish that the transferred app will open.
+
+For the [notarized 0.2.9 candidate](iterations/0.2-11-results.md#какой-zip-передать-на-второй-mac-для-проверки-служб), run `xcrun stapler validate "$app"` on the extracted app as well. Gatekeeper accepted the new copy as `Notarized Developer ID` on the build Mac. The two archives share a filename and revision, so verify the ZIP checksum before testing on another Mac.
 
 ## Commands
 
