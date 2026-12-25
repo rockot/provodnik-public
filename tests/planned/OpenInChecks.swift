@@ -145,6 +145,16 @@ extension Trial {
                                 [URL(string: file.absoluteString + "#test")!]] {
                     try rejected(request)
                 }
+                // Encoded NUL must not resolve to the file whose name literally contains "%00".
+                let literal = b.appendingPathComponent("Имя%00пример.zip")
+                let encoded = literal.absoluteString
+                try require(encoded.contains("%2500"), "literal percent was not encoded")
+                let malformed = encoded.replacingOccurrences(of: "%2500", with: "%00")
+                try rejected([URL(string: malformed)!])
+                try require(view.notice.stringValue.contains("полный путь к локальному объекту"),
+                            "encoded NUL did not produce the invalid path explanation")
+                try deliverDocuments([URL(string: encoded)!])
+                try checkReveal(literal, in: view)
             }
         default: throw Expectation("unknown OPENIN case")
         }

@@ -38,6 +38,9 @@ def check(binary, name, info, *, retry_focus=True):
         base = Path(tmp)
         root = base / "Данные"
         fixture(root)
+        if name in ("SVC-07", "OPENIN-07"):
+            with zipfile.ZipFile(root / "Юг" / "Общие файлы" / "Имя%00пример.zip", "w") as archive:
+                archive.writestr("Маркер.txt", b"literal percent")
         if name in ("OPENIN-04", "OPENIN-05"):
             samples = root / "Обычные файлы"
             samples.mkdir()

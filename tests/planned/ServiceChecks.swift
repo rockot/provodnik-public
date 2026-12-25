@@ -106,16 +106,38 @@ extension Trial {
                 try require(view.tab === original[2] && view.table.numberOfRows == 0, "empty tab not reused")
             }
         case "SVC-07":
-            let reason = try request(open, "", multiple: true)
-            try require(reason?.isEmpty == false && view.tab === original[0], "multiple files accepted")
-            for (action, path) in [(show, "https://example.invalid/x.zip"), (open, file.path),
-                                   (show, "file://example.invalid/x.zip"), (show, "Я архив.zip"),
-                                   (show, file.path + "\n" + a.path), (show, "file:///tmp/x%00suffix"),
-                                   (show, b.path), (show, a.appendingPathComponent("missing").path)] {
+            view.table.selectRowIndexes(IndexSet(integer: 5), byExtendingSelection: false)
+            let selection = view.selected
+            let history = view.tab.history
+            try require(selection.count == 1, "source selection not set")
+            func rejected(_ action: String, _ path: String, _ expected: String, multiple: Bool = false) throws {
                 view.notice.stringValue = ""
-                let reason = try request(action, path, type: .string)
-                try require(reason?.isEmpty == false || !view.notice.stringValue.isEmpty, "no rejection reason")
-                try require(view.tab === original[0] && view.tab.location.path == a.path, "unexpected navigation")
+                let error = try request(action, path, type: .string, multiple: multiple)
+                try require(error?.contains(expected) == true && view.notice.stringValue == error,
+                            "expected matching explanations for caller and window: " + expected)
+                try require(explorer.windows.count == 1 && view.tabs.count == original.count &&
+                            view.tab === original[0] && view.tab.location.path == a.path &&
+                            view.tab.history == history && view.selected == selection,
+                            "rejected request changed the window, history or selection")
+            }
+            try rejected(open, "", "один файл или одну папку", multiple: true)
+            try rejected(show, "", "один файл или одну папку", multiple: true)
+            for path in ["https://example.invalid/x.zip", "file://example.invalid/x.zip", "Я архив.zip",
+                         file.path + "\n" + a.path, "file:///tmp/x%00suffix"] {
+                try rejected(show, path, "полный путь к локальному объекту")
+            }
+            try rejected(open, file.path, "выберите папку")
+            try rejected(show, b.path, "выберите файл")
+            try rejected(show, a.appendingPathComponent("missing").path, "удалён или недоступен")
+            let literal = b.appendingPathComponent("Имя%00пример.zip")
+            let encoded = literal.absoluteString
+            try require(encoded.contains("%2500"), "expected escaped percent in file URL")
+            try rejected(show, encoded.replacingOccurrences(of: "%2500", with: "%00"),
+                         "полный путь к локальному объекту")
+            for value in [literal.path, encoded] {
+                try valid(show, value, .string)
+                try waitFor("literal percent in filename lost") { exactSelection(view, literal) }
+                try activate(0, a)
             }
         default: throw Expectation("unknown SVC case")
         }
