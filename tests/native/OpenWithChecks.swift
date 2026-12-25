@@ -112,6 +112,7 @@ extension Checks {
             let copy = applications.appendingPathComponent("Копия.app", isDirectory: true)
             let contents = copy.appendingPathComponent("Contents", isDirectory: true)
             try fm.createDirectory(at: contents, withIntermediateDirectories: true)
+            let originalData = try paths.map { try Data(contentsOf: $0) }
             let originalHandlers = explorer.documentApplications
             let originalPin = explorer.pinnedEditor.url
             defer {
@@ -145,7 +146,17 @@ extension Checks {
             try dispatchContextItem(option("B"))
             try expect(calls.count == 1, "OPENIN-09 one external request")
             try assertCall(0, app: handlers[1], files: [paths[0]], "OPENIN-09 exact external editor and file")
-            try expect(try Data(contentsOf: paths[0]) == Data(names[0].utf8), "OPENIN-09 unchanged source")
+            calls.removeAll()
+            explorer.documentApplications.defaultApplication = { _ in copy }
+            message = ""
+            view.perform(.open)
+            try expect(!message.isEmpty && calls.isEmpty, "OPENIN-09 reject self as the default application")
+            explorer.documentApplications.defaultApplication = { _ in handlers[1] }
+            view.perform(.open)
+            try expect(calls.count == 1, "OPENIN-09 one normal Open request")
+            try assertCall(0, app: handlers[1], files: [paths[0]], "OPENIN-09 exact default editor and file")
+            let finalData = try paths.map { try Data(contentsOf: $0) }
+            try expect(finalData == originalData, "OPENIN-09 unchanged sources")
             print("PASS · OPENIN-09 Open With rejects self in menus, picker and pins, dispatches external editor once")
         }
 

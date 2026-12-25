@@ -48,6 +48,14 @@ struct DocumentApplications {
     let accepts: (URL, URL) -> Bool
     let launch: ([URL], URL, @escaping (Error?) -> Void) -> Void
 
+    var defaultApplication: (URL) -> URL? = { NSWorkspace.shared.urlForApplication(toOpen: $0) }
+
+    static func isProvodnik(_ application: URL) -> Bool {
+        let bundle = application.resolvingSymlinksInPath().standardizedFileURL
+        return bundle == Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL ||
+            Bundle(url: bundle)?.bundleIdentifier == "dev.rockot.provodnik"
+    }
+
     static let system = DocumentApplications(
         candidates: { NSWorkspace.shared.urlsForApplications(toOpen: $0) },
         accepts: { file, application in
@@ -65,7 +73,7 @@ struct DocumentApplications {
     func common(for files: [URL]) -> [URL] {
         guard let first = files.first else { return [] }
         func normalized(_ file: URL) -> Set<URL> {
-            Set(candidates(file).map { $0.resolvingSymlinksInPath().standardizedFileURL })
+            Set(candidates(file).map { $0.resolvingSymlinksInPath().standardizedFileURL }.filter { !Self.isProvodnik($0) })
         }
         let matching = files.dropFirst().reduce(normalized(first)) { common, file in
             common.isEmpty ? common : common.intersection(normalized(file))
@@ -84,12 +92,15 @@ struct DocumentApplications {
 }
 
 enum OpenWithError: LocalizedError {
+    case ownApplication
     case missing(URL)
     case incompatible(URL, URL)
     case launch(URL, [URL], Error)
 
     var errorDescription: String? {
         switch self {
+        case .ownApplication:
+            return "Для открытия файла выберите другую программу в меню «Открыть с помощью»."
         case .missing(let app):
             return "Приложение «\(DocumentApplications.title(app))» недоступно: \(app.path)"
         case .incompatible(let app, let file):

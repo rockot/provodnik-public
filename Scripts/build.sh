@@ -36,6 +36,21 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleDevelopmentRegion</key><string>ru</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSAppleEventsUsageDescription</key><string>Проводник запрашивает у Finder список удалённых объектов, чтобы показать Корзину в текущей вкладке.</string>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Показать файл в Проводнике</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>public.zip-archive</string>
+        <string>public.plain-text</string>
+        <string>com.adobe.pdf</string>
+        <string>public.png</string>
+      </array>
+    </dict>
+  </array>
   <key>NSServices</key>
   <array>
     <dict>

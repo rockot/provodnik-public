@@ -10,32 +10,45 @@ struct ServiceTarget {
     let isFolder: Bool
     var directory: URL { isFolder ? url : url.deletingLastPathComponent() }
 
+    private static let single = ServiceFailure("Выберите один файл или одну папку.")
+    private static let invalid = ServiceFailure("Нужен полный путь к локальному объекту или адрес file://.")
+
+    private static func localPath(_ address: String) throws -> String {
+        guard address.lowercased().hasPrefix("file://"), let parts = URLComponents(string: address),
+              ["", "localhost"].contains(parts.host?.lowercased() ?? ""),
+              parts.user == nil, parts.password == nil, parts.port == nil,
+              parts.query == nil, parts.fragment == nil else { throw invalid }
+        return parts.path
+    }
+
+    private init(path: String, folder: Bool) throws {
+        guard path.hasPrefix("/"), !path.hasPrefix("//"),
+              path.rangeOfCharacter(from: .controlCharacters) == nil else { throw Self.invalid }
+        url = URL(fileURLWithPath: path, isDirectory: folder).standardizedFileURL
+        isFolder = folder
+    }
+
+    init(documents: [URL]) throws {
+        guard documents.count == 1, let file = documents.first else {
+            throw ServiceFailure("Для показа в «Проводнике» выберите один файл.")
+        }
+        guard file.isFileURL, file.baseURL == nil else { throw Self.invalid }
+        try self.init(path: Self.localPath(file.absoluteString), folder: false)
+    }
+
     init(_ board: NSPasteboard, folder: Bool) throws {
-        let single = ServiceFailure("Выберите один файл или одну папку.")
-        let invalid = ServiceFailure("Нужен полный путь к локальному объекту или адрес file://.")
-        guard board.pasteboardItems?.count == 1 else { throw single }
+        guard board.pasteboardItems?.count == 1 else { throw Self.single }
         let names = NSPasteboard.PasteboardType("NSFilenamesPboardType")
         let path: String
         if let files = board.propertyList(forType: names) as? [String] {
-            guard files.count == 1 else { throw single }
+            guard files.count == 1 else { throw Self.single }
             path = files[0]
         } else {
-            guard let raw = board.string(forType: .fileURL) ?? board.string(forType: .string) else { throw invalid }
+            guard let raw = board.string(forType: .fileURL) ?? board.string(forType: .string) else { throw Self.invalid }
             let value = raw.trimmingCharacters(in: .newlines)
-            if value.hasPrefix("/") {
-                path = value
-            } else {
-                guard value.lowercased().hasPrefix("file://"), let parts = URLComponents(string: value),
-                      ["", "localhost"].contains(parts.host?.lowercased() ?? ""),
-                      parts.user == nil, parts.password == nil, parts.port == nil,
-                      parts.query == nil, parts.fragment == nil else { throw invalid }
-                path = parts.path
-            }
+            path = try value.hasPrefix("/") ? value : Self.localPath(value)
         }
-        guard path.hasPrefix("/"), !path.hasPrefix("//"),
-              path.rangeOfCharacter(from: .controlCharacters) == nil else { throw invalid }
-        url = URL(fileURLWithPath: path, isDirectory: folder).standardizedFileURL
-        isFolder = folder
+        try self.init(path: path, folder: folder)
     }
 
     func validate(checkDirectory: Bool = true) throws {
@@ -72,16 +85,44 @@ extension ExplorerApplication {
     private func handleService(_ board: NSPasteboard, folder: Bool,
                                error result: AutoreleasingUnsafeMutablePointer<NSString?>) {
         do {
-            let target = try ServiceTarget(board, folder: folder)
-            if !started {
-                guard startupService == nil else { throw ServiceFailure("Дождитесь открытия окна.") }
-                startupService = target
-                return
-            }
-            try dispatchService(target)
+            try receiveTarget(ServiceTarget(board, folder: folder))
         } catch {
             result.pointee = error.localizedDescription as NSString
             front?.notice.stringValue = error.localizedDescription
+        }
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        do {
+            try receiveTarget(ServiceTarget(documents: urls))
+        } catch {
+            if started { reportIncomingFailure(error.localizedDescription) }
+            else { startupFailure = error.localizedDescription }
+        }
+    }
+
+    private func receiveTarget(_ target: ServiceTarget) throws {
+        if !started {
+            guard startupService == nil else { throw ServiceFailure("Дождитесь открытия окна.") }
+            startupService = target
+            return
+        }
+        try dispatchService(target)
+    }
+
+    func reportIncomingFailure(_ message: String) {
+        if let view = front ?? windows.last {
+            view.notice.stringValue = message
+            checkIncomingRecovery(in: view)
+        } else {
+            // A cancelled cold request has no browser yet. A fallback tab would
+            // both obscure the reason and survive a subsequent successful retry.
+            let alert = NSAlert()
+            alert.messageText = message
+            alert.runModal()
+            if files.needsRecovery || files.hasExtractionRecovery {
+                checkIncomingRecovery(in: makeWindow())
+            }
         }
     }
 
@@ -115,7 +156,7 @@ extension ExplorerApplication {
             guard let self else { return }
             self.servicePanel = nil
             guard response == .OK, let chosen = panel.url else {
-                self.front?.notice.stringValue = "Доступ к папке не предоставлен."
+                self.reportIncomingFailure("Доступ к папке не предоставлен.")
                 return
             }
             do {
@@ -128,8 +169,7 @@ extension ExplorerApplication {
                 self.windows.forEach { $0.rebuildTree() }
                 try self.presentServiceTarget(target)
             } catch {
-                if let view = self.front { view.showError(error) }
-                else { NSAlert(error: error).runModal() }
+                self.reportIncomingFailure(error.localizedDescription)
             }
         }
     }
@@ -170,6 +210,6 @@ extension ExplorerApplication {
         view.window?.deminiaturize(nil)
         view.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        checkRecovery(in: view)
+        checkIncomingRecovery(in: view)
     }
 }

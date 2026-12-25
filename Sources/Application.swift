@@ -8,6 +8,7 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     var windows: [BrowserWindow] = []
     var started = false
     var startupService: ServiceTarget?
+    var startupFailure: String?
     weak var welcomePanel: NSOpenPanel?
     var servicePanel: NSOpenPanel?
     var cutURLs: [URL] = []
@@ -64,21 +65,34 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
             if let url = URL(string: value), FinderTrash.contains(url) { return url }
             return URL(fileURLWithPath: value)
         }
-        let primary = makeWindow(locations: restore, active: defaults.integer(forKey: "activeTab"))
-        NSApp.activate(ignoringOtherApps: true)
-        // AppKit may dispatch a Service before the restored window has finished loading.
-        started = true
         let target = startupService
-        if let target {
-            startupService = nil
-            do { try dispatchService(target) }
-            catch { primary.showError(error) }
-        } else if access.locations.isEmpty && testRoot == nil {
-            welcomePanel = primary.chooseInitialAccess()
-            return
+        startupService = nil
+        // Without a saved session, the incoming request creates the first window
+        // only after its parent has been approved. Avoid a spare fallback tab.
+        if (target == nil && startupFailure == nil) || !restore.isEmpty {
+            makeWindow(locations: restore, active: defaults.integer(forKey: "activeTab"))
         }
-        if files.hasExtractionRecovery { recover(in: primary, completeMove: false) }
-        else if target == nil { checkRecovery(in: primary) }
+        NSApp.activate(ignoringOtherApps: true)
+        started = true
+        if let target {
+            do { try dispatchService(target) }
+            catch { reportIncomingFailure(error.localizedDescription) }
+        } else if let primary = front ?? windows.first {
+            if access.locations.isEmpty && testRoot == nil {
+                welcomePanel = primary.chooseInitialAccess()
+            } else {
+                checkIncomingRecovery(in: primary)
+            }
+        }
+        if let startupFailure {
+            self.startupFailure = nil
+            reportIncomingFailure(startupFailure)
+        }
+    }
+
+    func checkIncomingRecovery(in view: BrowserWindow) {
+        if files.hasExtractionRecovery && !busy { recover(in: view, completeMove: false) }
+        else { checkRecovery(in: view) }
     }
 
     @objc private func volumesChanged() {
@@ -108,7 +122,7 @@ final class ExplorerApplication: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if started && !hasVisibleWindows && windows.isEmpty { makeWindow() }
+        if started && !hasVisibleWindows && windows.isEmpty && servicePanel == nil { makeWindow() }
         return true
     }
 

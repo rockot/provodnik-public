@@ -1329,6 +1329,7 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
               fileManager.fileExists(atPath: application.path, isDirectory: &directory), directory.boolValue else {
             throw OpenWithError.missing(application)
         }
+        guard !DocumentApplications.isProvodnik(application) else { throw OpenWithError.ownApplication }
         if let file = files.first(where: { !explorer.documentApplications.accepts($0.url, application) }) {
             throw OpenWithError.incompatible(application, file.url)
         }
@@ -1338,7 +1339,10 @@ final class BrowserWindow: NSWindowController, NSWindowDelegate, NSTableViewData
         guard explorer.windows.contains(where: { $0 === self }) else { return }
         do { try validateApplication(application, for: files) }
         catch { showError(error); return }
-        let urls = files.map(\.url)
+        openExternally(files.map(\.url), with: application)
+    }
+
+    private func openExternally(_ urls: [URL], with application: URL) {
         explorer.documentApplications.launch(urls, application) { [weak self] error in
             guard let error else { return }
             DispatchQueue.main.async {
@@ -2343,7 +2347,19 @@ extension BrowserWindow {
         if first.resolvingSymlinksInPath() != first,
            FileManager.default.fileExists(atPath: first.resolvingSymlinksInPath().path, isDirectory: &isDirectory),
            isDirectory.boolValue { navigate(first); return }
-        for item in selected where explorer.permits(item) { NSWorkspace.shared.open(item) }
+        for item in selected where explorer.permits(item) {
+            // Launch application bundles directly, never as documents passed to themselves.
+            guard item.pathExtension.lowercased() != "app",
+                  let application = explorer.documentApplications.defaultApplication(item) else {
+                NSWorkspace.shared.open(item)
+                continue
+            }
+            guard !DocumentApplications.isProvodnik(application) else {
+                showError(OpenWithError.ownApplication)
+                return
+            }
+            openExternally([item], with: application)
+        }
     }
 
     private func preview() {
