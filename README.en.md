@@ -23,7 +23,7 @@ Provodnik reuses a matching tab or adds one. [How to enable Services, send text 
 
 Right-click a single local ZIP, TXT, PDF or PNG and choose **Open With → Проводник**. Provodnik selects the file in its folder, leaves archives intact and preserves your default apps. If the link menu only offers Show in Finder, use it and then run the file Service in Finder.
 
-[An earlier build (`3762a99`) revealed a ZIP directly from ChatGPT for Mac](docs/iterations/0.2-11-results.md#как-подтвердили-прямой-вызов-из-chatgpt-на-первом-mac). [Remaining checks before a stable release](docs/iterations/0.2-11-results.md#что-проверили-в-нотарифицированной-сборке-ce820a6). On the [second Mac](docs/iterations/0.2-11.md#как-проверить-svc-12-на-втором-mac), check both Finder Services and use Open With on the downloaded ZIP. Both file actions should select just that archive without extracting it.
+[An earlier build (`3762a99`) revealed a ZIP directly from ChatGPT for Mac](docs/iterations/0.2-11-results.md#как-подтвердили-прямой-вызов-из-chatgpt-на-первом-mac). [RC 2 results and skipped checks](docs/iterations/0.2-11-results.md#почему-закрыли-этап-512-на-выпуске-rc-2). On the [second Mac](docs/iterations/0.2-11.md#как-проверить-svc-12-на-втором-mac), check both Finder Services and use Open With on the downloaded ZIP. Both file actions should select just that archive without extracting it.
 
 ## What changed in Provodnik 0.2.8
 

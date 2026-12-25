@@ -21,7 +21,7 @@ Choose **Open With → Проводник** for one local ZIP, TXT, PDF or PNG w
 
 RC 2 (`ce820a6`) rejects file URLs containing an encoded NUL. For a file named `Photo%00.zip`, paste its full path unchanged. In a file URL, the same filename is `Photo%2500.zip` because `%25` represents the percent sign.
 
-[ChatGPT for Mac 26.1218.51550 revealed a local ZIP on build `3762a99`](iterations/0.2-11-results.md#как-подтвердили-прямой-вызов-из-chatgpt-на-первом-mac). [Remaining RC 2 checks before a stable release](iterations/0.2-11-results.md#что-проверили-в-нотарифицированной-сборке-ce820a6). On the [second Mac](iterations/0.2-11.md#как-проверить-svc-12-на-втором-mac), try both Finder Services in steps 1 and 2, then right-click the RC 2 ZIP in Finder and choose **Open With → Проводник**. Both file actions should select only the ZIP without extracting it.
+[ChatGPT for Mac 26.1218.51550 revealed a local ZIP on build `3762a99`](iterations/0.2-11-results.md#как-подтвердили-прямой-вызов-из-chatgpt-на-первом-mac). [RC 2 results and skipped checks](iterations/0.2-11-results.md#почему-закрыли-этап-512-на-выпуске-rc-2). On the [second Mac](iterations/0.2-11.md#как-проверить-svc-12-на-втором-mac), try both Finder Services in steps 1 and 2, then right-click the RC 2 ZIP in Finder and choose **Open With → Проводник**. Both file actions should select only the ZIP without extracting it.
 
 ### What if macOS stops the first launch of the 0.2.9 candidate?
 

@@ -2,7 +2,7 @@
 
 [English README](../README.en.md) · [Russian project plan](../ПЛАН-РАЗВИТИЯ.md)
 
-**December 25, 2026 · [0.2.9 RC 2](https://github.com/rockot/provodnik-public/releases/tag/v0.2.9-rc.2) is available for testing.** The [notarized ZIP](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.2/Provodnik-0.2.9-macOS-arm64.zip) and [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.2/SHA256SUMS) matched local copies byte for byte after anonymous download. Gatekeeper accepted build `ce820a6`. Stable 0.2.8 remains the default. [Release verification](iterations/0.2-11-results.md#как-проверили-опубликованный-предрелиз-029-rc-2) · [Remaining checks on both Macs](iterations/0.2-11.md#как-проверить-svc-12-на-втором-mac)
+**December 25, 2026 · [0.2.9 RC 2](https://github.com/rockot/provodnik-public/releases/tag/v0.2.9-rc.2) is available for testing.** The [notarized ZIP](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.2/Provodnik-0.2.9-macOS-arm64.zip) and [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.2/SHA256SUMS) matched local copies byte for byte after anonymous download. Gatekeeper accepted build `ce820a6`. Stable 0.2.8 remains the default. [Release verification](iterations/0.2-11-results.md#как-проверили-опубликованный-предрелиз-029-rc-2) · [Why stage 51.2 closed at RC 2](iterations/0.2-11-results.md#почему-закрыли-этап-512-на-выпуске-rc-2)
 
 **December 25, 2026 · [0.2.9 RC 1 is available for testing on another Mac](https://github.com/rockot/provodnik-public/releases/tag/v0.2.9-rc.1) (items 47 and 51).** The public ZIP includes the notarized app at `9c060b5`. Both anonymous downloads matched the local files. Gatekeeper, launch, CONTROL and SVC-01–07 passed on the build Mac. [SVC-12](iterations/0.2-11.md#как-проверить-svc-12-на-втором-mac) now has [user confirmation of launch and both Finder commands on a second Mac](iterations/0.2-11-results.md#что-подтвердили-на-втором-mac-в-svc-12). Stable 0.2.8 remains available.
 
@@ -14,7 +14,7 @@
 
 On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 acceptance scenarios for items 2, 6, 9, 28 and 50, all three regression suites and the ZIP smoke test. The user verified two Option press-and-release cycles in the open menus for a pair of files and a sidebar folder. [Acceptance results](iterations/0.2-09-results.md)
 
-**December 25, 2026 · [Open With build `ce820a6`](iterations/0.2-11-results.md#что-проверили-в-нотарифицированной-сборке-ce820a6) fixes file URL handling.** Apple accepted the submission. Gatekeeper, the extracted package smoke test, three regression suites and related menu checks passed on the first Mac. The repeat AppKit run was interrupted. Manual checks on both Macs remain open. The public RC 1 download is unchanged.
+**December 25, 2026 · [Open With build `ce820a6`](iterations/0.2-11-results.md#что-проверили-в-нотарифицированной-сборке-ce820a6) fixes file URL handling.** Apple accepted the submission. Gatekeeper, the extracted package smoke test, three regression suites and related menu checks passed on the first Mac. The repeat AppKit run was interrupted. Stage 51.2 closed at RC 2 with the remaining window tests skipped. Only RC 1 was tested on a second Mac. The public RC 1 download is unchanged.
 
 ## In what order will the next four features be developed?
 
