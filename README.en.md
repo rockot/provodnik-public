@@ -14,7 +14,7 @@ The 0.2.9 RC 1 prerelease includes two macOS Services. Stable 0.2.8 predates the
 
 ### How to reveal a local file using Open With in the 51.2 build
 
-In [build `3762a99`](docs/iterations/0.2-11-results.md), choose **Open With → Проводник** for a single local ZIP, TXT, PDF or PNG if the source app offers the entry. Provodnik selects the file in its parent folder and leaves archives intact. The app preserves your default handlers. The public RC 1 download predates this feature. Finder and ChatGPT menu availability are tested separately.
+In [build `3762a99`](docs/iterations/0.2-11-results.md), choose **Open With → Проводник** for a single local ZIP, TXT, PDF or PNG if the source app offers the entry. Provodnik selects the file in its parent folder and leaves archives intact. The app preserves your default handlers. The public RC 1 download predates this feature. [The direct Open With action for a local ZIP was verified in ChatGPT for Mac 26.1218.51550](docs/iterations/0.2-11-results.md#как-подтвердили-прямой-вызов-из-chatgpt-на-первом-mac). Finder is tracked separately.
 
 ## What changed in Provodnik 0.2.8
 

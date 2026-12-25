@@ -15,7 +15,7 @@ With RC 1 installed, in the tested Codex chat, the macOS menu bar identified the
 
 ### How to use Open With to select a file in build `3762a99`
 
-Choose **Open With → Проводник** for one local ZIP, TXT, PDF or PNG when the host app offers it. Provodnik reveals the file in a matching tab or adds a tab for the parent directory. If prompted for permission, select that directory. A web link or a group of files is unsupported. Default apps stay unchanged. Inside Provodnik, use **Открыть с помощью** to choose an external viewer. [Menu checks on each host](iterations/0.2-11-results.md)
+Choose **Open With → Проводник** for one local ZIP, TXT, PDF or PNG when the host app offers it. Provodnik reveals the file in a matching tab or adds a tab for the parent directory. If prompted for permission, select that directory. A web link or a group of files is unsupported. Default apps stay unchanged. Inside Provodnik, use **Открыть с помощью** to choose an external viewer. In ChatGPT for Mac 26.1218.51550, right-click the local ZIP link and choose **Open With → Проводник**. [The test confirmed that the ZIP was selected without extraction](iterations/0.2-11-results.md#как-подтвердили-прямой-вызов-из-chatgpt-на-первом-mac).
 
 ### What if macOS stops the first launch of the 0.2.9 candidate?
 
