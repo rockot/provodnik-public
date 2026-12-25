@@ -38,6 +38,11 @@ def check(binary, name, info, *, retry_focus=True):
         base = Path(tmp)
         root = base / "Данные"
         fixture(root)
+        if name in ("OPENIN-04", "OPENIN-05"):
+            samples = root / "Обычные файлы"
+            samples.mkdir()
+            for ext in ("txt", "pdf", "png"):
+                (samples / f"Тест 1.{ext}").write_bytes(f"Маркер {ext}".encode())
         if name == "CLICK-12":
             samples = root / "Примеры"
             samples.mkdir()
@@ -47,6 +52,8 @@ def check(binary, name, info, *, retry_focus=True):
         before = snapshot(root)
         domain = "dev.rockot.provodnik.planned." + uuid.uuid4().hex
         phases = ["save", "resume"] if name == "VIEW-05" else ["single"]
+        if name == "OPENIN-03":
+            phases = ["clean", "save", "resume"]
         for phase in phases:
             try:
                 result = subprocess.run([binary, root, domain, name, phase, info], timeout=25)
@@ -72,13 +79,14 @@ def main():
     binary, group, info = sys.argv[1:]
     suites = {
         "51": [f"SVC-{i:02}" for i in range(1, 8)],
+        "51.2": [f"OPENIN-{i:02}" for i in (1, 3, 4, 5, 6, 7)],
         "54": [f"CLICK-{i:02}" for i in range(1, 13)],
         "21": [f"VIEW-{i:02}" for i in range(1, 9)],
         "53.1": [f"TABMENU-{i:02}" for i in range(1, 10)],
         "53.2": ["TABMENU-12", "TABMENU-13", "TABMENU-15"],
     }
     suites["53"] = suites["53.1"] + suites["53.2"]
-    suites["all"] = suites["51"] + suites["54"] + suites["21"] + suites["53"]
+    suites["all"] = suites["51"] + suites["51.2"] + suites["54"] + suites["21"] + suites["53"]
     suites["control"] = []
     binary = Path(binary).resolve()
     if check(binary, "CONTROL", info):

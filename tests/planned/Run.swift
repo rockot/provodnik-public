@@ -75,6 +75,10 @@ struct Trial {
 
     func run() throws {
         try waitFor("window did not open") { explorer.windows.first?.window?.isVisible == true }
+        if id.hasPrefix("OPENIN-") {
+            try openIn()
+            return
+        }
         if id == "SVC-02" || id == "SVC-04" {
             try ready(b)
             // Check the final viewport, including the status bar and both scrollers.
@@ -136,14 +140,21 @@ struct PlannedChecks {
                 explorer.openFolderInProvodnik(board, userData: nil, error: &error)
             }
             try require(error == nil && explorer.windows.isEmpty, "window created before normal restoration")
-        } else if trial.phase != "resume" {
+        } else if trial.phase != "resume" && trial.phase != "clean" {
             defaults.set([trial.a.path, trial.b.path, trial.empty.path], forKey: "tabs")
             defaults.set(0, forKey: "activeTab")
         }
         app.delegate = explorer
+        let coldRequest = Result<Void, Error> {
+            if trial.id == "OPENIN-03" && trial.phase != "save" {
+                try trial.deliverDocuments([trial.b.appendingPathComponent("Я архив.zip")])
+                try require(explorer.windows.isEmpty, "created a window before session restore")
+            }
+        }
         Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { _ in
             var status: Int32 = 0
             do {
+                try coldRequest.get()
                 try trial.run()
                 if trial.phase == "save" {
                     _ = explorer.applicationShouldTerminate(app)

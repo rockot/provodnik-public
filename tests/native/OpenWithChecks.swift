@@ -107,6 +107,48 @@ extension Checks {
         try expect(pickerCount == 3 && pickerConfigured && calls.count == 1, "OPENWITH-03 picker configuration and Escape response")
         print("PASS · OPENWITH-03 native .app picker settings, compatible B, rejected C with path, and cancellation")
 
+        // A renamed copy of the incoming document handler must never be its own outgoing editor.
+        do {
+            let copy = applications.appendingPathComponent("Копия.app", isDirectory: true)
+            let contents = copy.appendingPathComponent("Contents", isDirectory: true)
+            try fm.createDirectory(at: contents, withIntermediateDirectories: true)
+            let originalHandlers = explorer.documentApplications
+            let originalPin = explorer.pinnedEditor.url
+            defer {
+                explorer.documentApplications = originalHandlers
+                explorer.pinnedEditor.set(originalPin)
+                try? fm.removeItem(at: copy)
+            }
+            let info = ["CFBundleIdentifier": "dev.rockot.provodnik", "CFBundlePackageType": "APPL"]
+            let plist = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            try plist.write(to: contents.appendingPathComponent("Info.plist"))
+            try expect(Bundle(url: copy)?.bundleIdentifier == "dev.rockot.provodnik", "OPENIN-09 copy fixture")
+            explorer.documentApplications = DocumentApplications(
+                candidates: { _ in [copy, handlers[1]] }, accepts: { _, _ in true }, launch: originalHandlers.launch)
+            calls.removeAll()
+            try select([names[0]])
+            for fromFile in [false, true] {
+                try expect(try actions(fromFile) == ["B"], "OPENIN-09 exclude renamed copy from both menus")
+            }
+            pickerURL = copy
+            for title in ["Другое приложение…", "Закрепить приложение…"] {
+                message = ""
+                try dispatchContextItem(option(title))
+                try expect(!message.isEmpty && calls.isEmpty && explorer.pinnedEditor.url == originalPin,
+                           "OPENIN-09 reject manual selection of self: " + title)
+            }
+            explorer.pinnedEditor.set(copy)
+            let quickTitle = "Открыть в " + DocumentApplications.title(copy)
+            try expect(fileCommand(quickTitle)?.isEnabled != true &&
+                       view.context(view.table.selectedRow)?.item(withTitle: quickTitle)?.isEnabled != true,
+                       "OPENIN-09 stale self pin unavailable in both menus")
+            try dispatchContextItem(option("B"))
+            try expect(calls.count == 1, "OPENIN-09 one external request")
+            try assertCall(0, app: handlers[1], files: [paths[0]], "OPENIN-09 exact external editor and file")
+            try expect(try Data(contentsOf: paths[0]) == Data(names[0].utf8), "OPENIN-09 unchanged source")
+            print("PASS · OPENIN-09 Open With rejects self in menus, picker and pins, dispatches external editor once")
+        }
+
         calls.removeAll()
         try select([names[0]])
         let frozenMenu = try option("B", fromFile: true)
