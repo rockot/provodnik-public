@@ -125,3 +125,7 @@ Item 49 passed all 12 cases, its independent control, three regression suites an
 ## How will users rename files and folders with the mouse?
 
 54. **Rename in place.** Click the selected name again after a pause in the table or folder tree. Select the file name without its extension or the entire folder name. Return or a click outside saves the edit. Escape cancels it. Undo restores the previous name. Keep double-clicks, dragging and multiple selection working as before.
+
+## How will visitors try and download Provodnik?
+
+55. **Provodnik product page.** Planned on December 25, 2026, with [Miracle](https://manannikov-nikita.github.io/miracle/) as the reference for a dark landing page, tabbed demos and expandable release notes. Show the five existing screenshots with fictional data, then walk through finding photos, renaming them and undoing the change. Link to the stable macOS ZIP, checksum, installation steps, documentation, releases and issue tracker. Label prereleases separately. Check the keyboard controls, responsive layout, privacy and downloads. Keep both READMEs and the page in sync at release time. GitHub Pages is proposed for hosting. The four approved priorities stay unchanged. [Proposed layout and acceptance criteria](../ПЛАН-РАЗВИТИЯ.md#как-представить-проводник-на-странице-проекта)
