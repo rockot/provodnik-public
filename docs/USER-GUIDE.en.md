@@ -11,7 +11,11 @@ The [0.2.9 RC 1 prerelease](https://github.com/rockot/provodnik-public/releases/
 3. If the link menu offers **Show in Finder**, select it. With that file still selected, choose **Finder → Services → Показать в Проводнике**. If the app offers **Copy Path** instead, paste the path into TextEdit. Select the full absolute path or a local `file://` URL and choose the matching command from TextEdit → Services. Web addresses, relative paths and multiple selections are unsupported.
 4. If asked, select the indicated folder in the access panel. For a file, choose the containing folder. Cancel keeps the current tab and selection.
 
-In the tested Codex chat, the macOS menu bar identified the app as ChatGPT. Its Services menu reported no services for the ZIP link. The link menu offered both **Show in Finder** and **Copy Path**. Use either route in step 3. **Open With** lists apps for opening the ZIP itself. The 0.2.9 candidate registers Services for revealing files and browsing folders.
+With RC 1 installed, in the tested Codex chat, the macOS menu bar identified the app as ChatGPT. Its Services menu reported no services for the ZIP link. The link menu offered both **Show in Finder** and **Copy Path**. Use either route in step 3. RC 1 registers the two Services.
+
+### How to use Open With to select a file in build `3762a99`
+
+Choose **Open With → Проводник** for one local ZIP, TXT, PDF or PNG when the host app offers it. Provodnik reveals the file in a matching tab or adds a tab for the parent directory. If prompted for permission, select that directory. A web link or a group of files is unsupported. Default apps stay unchanged. Inside Provodnik, use **Открыть с помощью** to choose an external viewer. [Menu checks on each host](iterations/0.2-11-results.md)
 
 ### What if macOS stops the first launch of the 0.2.9 candidate?
 

@@ -6,6 +6,10 @@
 
 Use an Apple silicon Mac, Xcode Command Line Tools with Swift 5.9 or later, and Python 3.11 or later. Run the window tests in a macOS desktop session with WindowServer available. The app targets macOS 13.0 and uses Swift and AppKit.
 
+## How to test Open With in the 51.2 build
+
+Run `bash tests/planned/run.sh 51.2 "$app"` with the app built from this checkout. The harness checks the alternate Viewer types and exercises the application delegate with an isolated session. Run `Scripts/test-windows.sh --0.2-03` for the outgoing editor and loop checks. Verify Finder and ChatGPT separately using the [Open With acceptance steps](iterations/0.2-11.md#как-проверить-команду-открыть-с-помощью-в-chatgpt-и-finder). Compare the defaults for ZIP, TXT, PDF and PNG before installation and after use. The public RC 1 ZIP is the Services baseline.
+
 ## How to test macOS Services in the 0.2.9 candidate
 
 After building, run `bash tests/planned/run.sh 51 "build/release-0.2.9/Проводник.app"`. This checks the bundled declarations and exercises handlers in an isolated AppKit process. Verify actual Finder and TextEdit delivery in the unpacked signed app separately. Record the running binary path and revision to distinguish copies, then repeat both Finder calls on another Apple silicon Mac with the same ZIP. [Acceptance procedure](iterations/0.2-11.md)

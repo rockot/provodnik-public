@@ -113,7 +113,7 @@ Item 49 passed all 12 cases, its independent control, three regression suites an
 
 ## macOS Services
 
-51. **Show in Provodnik / Open in Provodnik.** Services are implemented in the [0.2.9 candidate](iterations/0.2-11-results.md). Both Services ship in the app. A local file is revealed in its parent. A folder opens to show its contents. A matching tab takes priority over creating a new one. [How to use the Services](USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app) The Open With entry for incoming files is planned for part 51.2.
+51. **Show in Provodnik / Open in Provodnik.** Services are implemented in the [0.2.9 candidate](iterations/0.2-11-results.md). Both Services ship in the app. A local file is revealed in its parent. A folder opens to show its contents. A matching tab takes priority over creating a new one. [How to use the Services](USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app) Build `3762a99` adds an alternate Open With handler for ZIP, TXT, PDF and PNG. Three regression suites passed. System menu tests and acceptance on a second Mac are tracked separately in the [51.2 report](iterations/0.2-11-results.md).
 
 ## Distribution and tab management
 
