@@ -18,6 +18,9 @@ struct ServiceTarget {
               ["", "localhost"].contains(parts.host?.lowercased() ?? ""),
               parts.user == nil, parts.password == nil, parts.port == nil,
               parts.query == nil, parts.fragment == nil else { throw invalid }
+        // Foundation can preserve an encoded NUL as the literal filename text "%00".
+        // A real percent sign is encoded as %25, so check before decoding.
+        guard !parts.percentEncodedPath.contains("%00") else { throw invalid }
         return parts.path
     }
 
