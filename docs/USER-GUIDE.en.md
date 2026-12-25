@@ -4,24 +4,28 @@
 
 ## How to send a path to Provodnik from another app
 
-The [0.2.9 RC 1 prerelease](https://github.com/rockot/provodnik-public/releases/tag/v0.2.9-rc.1) includes two macOS Services. Copy the app to Applications and launch it once. Both commands are built into the app and were tested on two Macs. You can [check them in Finder on another Mac](iterations/0.2-11.md#как-проверить-svc-12-на-втором-mac) without installing any extra tools. If a command is disabled, open System Settings → Keyboard → Keyboard Shortcuts → Services → Files and Folders. Enable the command and click Done. In TextEdit, use TextEdit → Services → Services Settings to reach the same list. Each host app controls its own context menu.
+[0.2.9 RC 2](https://github.com/rockot/provodnik-public/releases/tag/v0.2.9-rc.2) for Apple silicon Macs running macOS 13 or later includes two macOS Services and the Open With option. Download the [notarized ZIP](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.2/Provodnik-0.2.9-macOS-arm64.zip) and [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.2/SHA256SUMS) into an empty folder. Run `shasum -a 256 -c SHA256SUMS` there. After an `OK` result, quit other copies, extract the app, drag it to Applications and open it there.
+
+If a Service is disabled, open System Settings → Keyboard → Keyboard Shortcuts → Services → Files and Folders. Enable the command and click Done. In TextEdit, use TextEdit → Services → Services Settings to reach the same list. Each host app controls its own context menu.
 
 1. In Finder, right-click one file and choose **Показать в Проводнике**. You can also select the file and choose **Finder → Services → Показать в Проводнике** in the menu bar. Provodnik opens the parent folder and scrolls to the selected file. Choosing a ZIP leaves it intact.
 2. Select a single folder and choose **Services → Открыть в Проводнике** to see its contents. Both commands look for a matching folder tab, starting in the active window. If necessary, they add a tab. Search results and Trash stay open.
 3. If the link menu offers **Show in Finder**, select it. With that file still selected, choose **Finder → Services → Показать в Проводнике**. If the app offers **Copy Path** instead, paste the path into TextEdit. Select the full absolute path or a local `file://` URL and choose the matching command from TextEdit → Services. Web addresses, relative paths and multiple selections are unsupported.
 4. If asked, select the indicated folder in the access panel. For a file, choose the containing folder. Cancel keeps the current tab and selection.
 
-With RC 1 installed, in the tested Codex chat, the macOS menu bar identified the app as ChatGPT. Its Services menu reported no services for the ZIP link. The link menu offered both **Show in Finder** and **Copy Path**. Use either route in step 3. RC 1 registers the two Services.
+The [RC 1 Services check on a second Mac](iterations/0.2-11-results.md#что-подтвердили-на-втором-mac-в-svc-12) applies to revision `9c060b5`. In ChatGPT for Mac with RC 1, the ZIP link offered **Show in Finder** and **Copy Path**. Both routes in step 3 remain useful when a host app omits Open With.
 
 ### How to use Open With to select a file in the 51.2 candidate
 
-Choose **Open With → Проводник** for one local ZIP, TXT, PDF or PNG when the host app offers it. Provodnik reveals the file in a matching tab or adds a tab for the parent directory. If prompted for permission, select that directory. A web link or a group of files is unsupported. Default apps stay unchanged. Inside Provodnik, use **Открыть с помощью** to choose an external viewer. In ChatGPT for Mac 26.1218.51550, right-click the local ZIP link and choose **Open With → Проводник**. [Build `3762a99` selected the ZIP without extracting it](iterations/0.2-11-results.md#как-подтвердили-прямой-вызов-из-chatgpt-на-первом-mac).
+Choose **Open With → Проводник** for one local ZIP, TXT, PDF or PNG when the host app offers it. Provodnik selects the file in a matching tab or adds a tab for the parent folder. Default apps stay unchanged. Inside Provodnik, use **Открыть с помощью** to choose an external viewer.
 
-The [updated candidate `ce820a6`](iterations/0.2-11-results.md#что-проверили-в-нотарифицированной-сборке-ce820a6) rejects file URLs containing an encoded NUL. For a file named `Photo%00.zip`, paste its full path unchanged. In a file URL, the same filename is `Photo%2500.zip` because `%25` represents the percent sign.
+RC 2 (`ce820a6`) rejects file URLs containing an encoded NUL. For a file named `Photo%00.zip`, paste its full path unchanged. In a file URL, the same filename is `Photo%2500.zip` because `%25` represents the percent sign.
+
+[ChatGPT for Mac 26.1218.51550 revealed a local ZIP on build `3762a99`](iterations/0.2-11-results.md#как-подтвердили-прямой-вызов-из-chatgpt-на-первом-mac). [Remaining RC 2 checks before a stable release](iterations/0.2-11-results.md#что-проверили-в-нотарифицированной-сборке-ce820a6). On the [second Mac](iterations/0.2-11.md#как-проверить-svc-12-на-втором-mac), try both Finder Services in steps 1 and 2, then right-click the RC 2 ZIP in Finder and choose **Open With → Проводник**. Both file actions should select only the ZIP without extracting it.
 
 ### What if macOS stops the first launch of the 0.2.9 candidate?
 
-For 0.2.9 (`9c060b5`), download the [ZIP with the Apple ticket attached to the app](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.1/Provodnik-0.2.9-macOS-arm64.zip) and [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.1/SHA256SUMS) into an empty folder. Earlier archives have the same filename. Verify that the archive came from a trusted source. With the candidate ZIP and its matching `SHA256SUMS` in the same folder, run `shasum -a 256 -c SHA256SUMS` there. Run `shasum -a 256 Provodnik-0.2.9-macOS-arm64.zip` and compare the result with the [new archive’s checksum](iterations/0.2-11-results.md#какой-zip-передать-на-второй-mac-для-проверки-служб). If the checksum differs or the source is uncertain, stop. For a first-launch warning, follow [Apple’s guidance](https://support.apple.com/en-us/102445). Once the app opens from Applications, test both Finder commands above.
+RC 1 and RC 2 have identical ZIP filenames. Check the source, run `shasum -a 256 Provodnik-0.2.9-macOS-arm64.zip` and compare the output with the [RC 2 checksum](iterations/0.2-11-results.md#что-проверили-в-нотарифицированной-сборке-ce820a6). If the checksum differs or the source is uncertain, stop. For a first-launch warning, follow [Apple’s guidance](https://support.apple.com/en-us/102445).
 
 ## Browse folders
 

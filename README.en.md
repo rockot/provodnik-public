@@ -8,13 +8,22 @@ Provodnik is a native file manager for Apple silicon Macs running macOS 13 Ventu
 
 ## How to open folders and reveal files from other apps in the 0.2.9 candidate
 
-**To test the two Services in RC 1**, download the [notarized 0.2.9 RC 1 ZIP](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.1/Provodnik-0.2.9-macOS-arm64.zip) and [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.1/SHA256SUMS) to an empty folder. Run `shasum -a 256 -c SHA256SUMS` there. If the result is `OK`, quit other copies, extract the app, drag it to Applications and open it there. This [prerelease](https://github.com/rockot/provodnik-public/releases/tag/v0.2.9-rc.1) uses revision `9c060b5`. [Finder Services testing is complete on two Macs](docs/iterations/0.2-11-results.md#что-подтвердили-на-втором-mac-в-svc-12). [Identify the public ZIP by its SHA-256](docs/iterations/0.2-11-results.md#какой-zip-передать-на-второй-mac-для-проверки-служб).
+**[Download the notarized 0.2.9 RC 2 ZIP](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.2/Provodnik-0.2.9-macOS-arm64.zip)** · [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.2/SHA256SUMS) · [Prerelease notes](https://github.com/rockot/provodnik-public/releases/tag/v0.2.9-rc.2)
 
-The 0.2.9 RC 1 prerelease includes two macOS Services. Stable 0.2.8 predates them. In Finder, right-click one file and choose **Показать в Проводнике** to reveal it without opening it. If the command is missing, keep the file selected and choose **Finder → Services → Показать в Проводнике**. For one folder, choose **Services → Открыть в Проводнике** to browse its contents. Provodnik reuses a matching tab or adds one. With RC 1 installed, in the tested ChatGPT for Mac conversation, the ZIP link offered Show in Finder and Copy Path. To use Finder, choose Show in Finder, keep the file selected, then choose Finder → Services → Показать в Проводнике. [Text paths and access prompts](docs/USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app) · [Acceptance log](docs/iterations/0.2-11-results.md)
+RC 2 (`ce820a6`) adds Open With and fixes file URL handling on Apple silicon Macs with macOS 13 or later. [RC 1](https://github.com/rockot/provodnik-public/releases/tag/v0.2.9-rc.1) introduced two Finder Services. The stable release is 0.2.8.
+
+Both candidates use the same ZIP filename. Download the RC 2 ZIP and SHA256SUMS to an empty folder and run `shasum -a 256 -c SHA256SUMS` there. If it returns `OK`, quit other copies, extract the app, drag it to Applications and open it there.
+
+- Select a file in Finder and choose **Services → Показать в Проводнике** to reveal it in its parent folder. This command may also appear in the context menu.
+- Select a folder and choose **Services → Открыть в Проводнике** to see its contents.
+
+Provodnik reuses a matching tab or adds one. [How to enable Services, send text paths and handle access prompts](docs/USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app)
 
 ### How to reveal a local file using Open With in the 51.2 build
 
-In [candidate `ce820a6`](docs/iterations/0.2-11-results.md#что-проверили-в-нотарифицированной-сборке-ce820a6), choose **Open With → Проводник** for a single local ZIP, TXT, PDF or PNG if the source app offers the entry. Provodnik selects the file in its parent folder and leaves archives intact. The app preserves your default handlers. The public RC 1 download predates this feature. [The earlier `3762a99` build revealed a local ZIP directly from ChatGPT for Mac 26.1218.51550](docs/iterations/0.2-11-results.md#как-подтвердили-прямой-вызов-из-chatgpt-на-первом-mac). The updated candidate fixes file URL handling. ChatGPT and Finder checks on this build are pending.
+Right-click a single local ZIP, TXT, PDF or PNG and choose **Open With → Проводник**. Provodnik selects the file in its folder, leaves archives intact and preserves your default apps. If the link menu only offers Show in Finder, use it and then run the file Service in Finder.
+
+[An earlier build (`3762a99`) revealed a ZIP directly from ChatGPT for Mac](docs/iterations/0.2-11-results.md#как-подтвердили-прямой-вызов-из-chatgpt-на-первом-mac). [Remaining checks before a stable release](docs/iterations/0.2-11-results.md#что-проверили-в-нотарифицированной-сборке-ce820a6). On the [second Mac](docs/iterations/0.2-11.md#как-проверить-svc-12-на-втором-mac), check both Finder Services and use Open With on the downloaded ZIP. Both file actions should select just that archive without extracting it.
 
 ## What changed in Provodnik 0.2.8
 

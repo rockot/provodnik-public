@@ -2,6 +2,8 @@
 
 [English README](../README.en.md) · [Russian project plan](../ПЛАН-РАЗВИТИЯ.md)
 
+**December 25, 2026 · [0.2.9 RC 2](https://github.com/rockot/provodnik-public/releases/tag/v0.2.9-rc.2) is available for testing.** The [notarized ZIP](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.2/Provodnik-0.2.9-macOS-arm64.zip) and [SHA256SUMS](https://github.com/rockot/provodnik-public/releases/download/v0.2.9-rc.2/SHA256SUMS) matched local copies byte for byte after anonymous download. Gatekeeper accepted build `ce820a6`. Stable 0.2.8 remains the default. [Release verification](iterations/0.2-11-results.md#как-проверили-опубликованный-предрелиз-029-rc-2) · [Remaining checks on both Macs](iterations/0.2-11.md#как-проверить-svc-12-на-втором-mac)
+
 **December 25, 2026 · [0.2.9 RC 1 is available for testing on another Mac](https://github.com/rockot/provodnik-public/releases/tag/v0.2.9-rc.1) (items 47 and 51).** The public ZIP includes the notarized app at `9c060b5`. Both anonymous downloads matched the local files. Gatekeeper, launch, CONTROL and SVC-01–07 passed on the build Mac. [SVC-12](iterations/0.2-11.md#как-проверить-svc-12-на-втором-mac) now has [user confirmation of launch and both Finder commands on a second Mac](iterations/0.2-11-results.md#что-подтвердили-на-втором-mac-в-svc-12). Stable 0.2.8 remains available.
 
 **December 15, 2026 · [Provodnik 0.2.8 released](https://github.com/rockot/provodnik-public/releases/tag/v0.2.8) (item 28).** The pattern field and both filename columns remain visible when the pattern changes or a validation error appears. RENAME-01–06 and three regression suites passed. Both public downloads matched the local files byte for byte. The extracted Developer ID–signed app renamed a file and a folder, then undid and repeated the operation. [Release verification in Russian](iterations/0.2.8-release.md#что-проверили-после-публикации-на-github)
@@ -115,7 +117,7 @@ Item 49 passed all 12 cases, its independent control, three regression suites an
 
 ## macOS Services
 
-51. **Show in Provodnik / Open in Provodnik.** Services are implemented in the [0.2.9 candidate](iterations/0.2-11-results.md). Both Services ship in the app. A local file is revealed in its parent. A folder opens to show its contents. A matching tab takes priority over creating a new one. [How to use the Services](USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app) Build `3762a99` adds an alternate Open With handler for ZIP, TXT, PDF and PNG. Three regression suites passed. OPENIN-02 passed with a local ZIP in ChatGPT for Mac. Finder and the second Mac are tracked in the [51.2 report](iterations/0.2-11-results.md).
+51. **Show in Provodnik / Open in Provodnik.** Services are implemented in the [0.2.9 candidate](iterations/0.2-11-results.md). Both Services ship in the app. A local file is revealed in its parent. A folder opens to show its contents. A matching tab takes priority over creating a new one. [How to use the Services](USER-GUIDE.en.md#how-to-send-a-path-to-provodnik-from-another-app) RC 2 adds an alternate Open With handler for ZIP, TXT, PDF and PNG. Three regression suites passed. OPENIN-02 passed with a local ZIP in ChatGPT for Mac on the earlier `3762a99` build. Finder and the second Mac are tracked in the [51.2 report](iterations/0.2-11-results.md).
 
 ## Distribution and tab management
 
