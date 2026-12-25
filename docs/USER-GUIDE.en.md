@@ -13,9 +13,11 @@ The [0.2.9 RC 1 prerelease](https://github.com/rockot/provodnik-public/releases/
 
 With RC 1 installed, in the tested Codex chat, the macOS menu bar identified the app as ChatGPT. Its Services menu reported no services for the ZIP link. The link menu offered both **Show in Finder** and **Copy Path**. Use either route in step 3. RC 1 registers the two Services.
 
-### How to use Open With to select a file in build `3762a99`
+### How to use Open With to select a file in the 51.2 candidate
 
-Choose **Open With → Проводник** for one local ZIP, TXT, PDF or PNG when the host app offers it. Provodnik reveals the file in a matching tab or adds a tab for the parent directory. If prompted for permission, select that directory. A web link or a group of files is unsupported. Default apps stay unchanged. Inside Provodnik, use **Открыть с помощью** to choose an external viewer. In ChatGPT for Mac 26.1218.51550, right-click the local ZIP link and choose **Open With → Проводник**. [The test confirmed that the ZIP was selected without extraction](iterations/0.2-11-results.md#как-подтвердили-прямой-вызов-из-chatgpt-на-первом-mac).
+Choose **Open With → Проводник** for one local ZIP, TXT, PDF or PNG when the host app offers it. Provodnik reveals the file in a matching tab or adds a tab for the parent directory. If prompted for permission, select that directory. A web link or a group of files is unsupported. Default apps stay unchanged. Inside Provodnik, use **Открыть с помощью** to choose an external viewer. In ChatGPT for Mac 26.1218.51550, right-click the local ZIP link and choose **Open With → Проводник**. [Build `3762a99` selected the ZIP without extracting it](iterations/0.2-11-results.md#как-подтвердили-прямой-вызов-из-chatgpt-на-первом-mac).
+
+The [updated candidate `ce820a6`](iterations/0.2-11-results.md#что-проверили-в-нотарифицированной-сборке-ce820a6) rejects file URLs containing an encoded NUL. For a file named `Photo%00.zip`, paste its full path unchanged. In a file URL, the same filename is `Photo%2500.zip` because `%25` represents the percent sign.
 
 ### What if macOS stops the first launch of the 0.2.9 candidate?
 

@@ -12,6 +12,8 @@
 
 On December 11, 2026, the signed 0.2.6 candidate (`040bea3`) passed all 19 acceptance scenarios for items 2, 6, 9, 28 and 50, all three regression suites and the ZIP smoke test. The user verified two Option press-and-release cycles in the open menus for a pair of files and a sidebar folder. [Acceptance results](iterations/0.2-09-results.md)
 
+**December 25, 2026 · [Open With build `ce820a6`](iterations/0.2-11-results.md#что-проверили-в-нотарифицированной-сборке-ce820a6) fixes file URL handling.** Apple accepted the submission. Gatekeeper, the extracted package smoke test, three regression suites and related menu checks passed on the first Mac. The repeat AppKit run was interrupted. Manual checks on both Macs remain open. The public RC 1 download is unchanged.
+
 ## In what order will the next four features be developed?
 
 **December 23, 2026 · The agreed order is 51 → 54 → 21 → 53.** Item 54 adds inline renaming in the file table and folder tree. The [acceptance plan](iterations/0.2-11a.md), [baseline report](iterations/0.2-11a-results.md) and [four development commands](../GOAL.md) are ready. Development of item 54 awaits a separate start after item 51. The target versions of items 21 and 53 have moved forward by one patch release.
